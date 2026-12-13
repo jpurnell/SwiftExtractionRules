@@ -1070,7 +1070,7 @@ program's declared parameters, and a value reaches the URL only after percent-en
 | choose which elements of the page are read, by a selector in a small documented language | run a selector the validator has not accepted (no `:has(`, `:is(`, `:where(`, no comma lists, at most 8 combinators, 128 characters) |
 | choose the text or one of four attributes to read, and what to exclude from a clone | read markup or any other attribute, change the page, navigate, or make the page run anything |
 | choose a path template and query on the host the consumer pinned | name a host, a scheme, userinfo or a port; add a path segment, a query or a fragment through a value; use `..` or `.` segments |
-| send headers the consumer allow-listed | send `Cookie`, `Authorization`, `Host`, `Proxy-Authorization`, `Set-Cookie`, `Content-Length`, `Transfer-Encoding`, or any `Proxy-` or `Sec-` header, **even if the consumer lists it**; send a value with a control character or non-ASCII text |
+| send headers the consumer allow-listed | send `Cookie`, `Authorization`, `Host`, `Proxy-Authorization`, `Set-Cookie`, `Content-Length`, `Transfer-Encoding`, `Connection`, `Keep-Alive`, `TE`, `Trailer`, `Upgrade`, `Expect`, or any `Proxy-` or `Sec-` header, **even if the consumer lists it**; send a value with a control character or non-ASCII text |
 | pass any value a program computes, as a placeholder | alter the bounds: every cap, count and length is in the consumer's code and the collector's script |
 
 ### The consumer owns the host

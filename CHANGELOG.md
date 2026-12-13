@@ -38,8 +38,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `content`, `value`, with exclusions); `FetchRecipe` (a path template, ordered query items and headers) with
   `url(scheme:host:parameters:)` (RFC 3986 percent-encoding of every value, dot segments and empty segments refused, the
   result asserted to be on the pinned scheme and host with no userinfo, port or fragment) and `headerFields(allowed:)`
-  (never `Cookie`, `Authorization`, `Host`, `Proxy-Authorization`, `Set-Cookie`, `Content-Length`, `Transfer-Encoding` or a
-  `Proxy-` or `Sec-` name, even if the consumer lists it; printable-ASCII values only); strict decoding of both
+  (never `Cookie`, `Authorization`, `Host`, `Proxy-Authorization`, `Set-Cookie`, `Content-Length`, `Transfer-Encoding`, the hop-by-hop
+  names `Connection`, `Keep-Alive`, `TE`, `Trailer`, `Upgrade` and `Expect`, or a `Proxy-` or `Sec-` name, even if the consumer lists it; printable-ASCII values only); strict decoding of both
   (`init(parsing:limits:)` refuses a repeated member; `Codable`; canonical `encoded()`); `RecipeValidator`, with a documented
   selector language checked in one bounded pass (no `:has(`, `:is(`, `:where(`, no commas, at most 8 combinators, an allow-list
   of pseudo-classes); and `PageCollector`: the fixed collector script as a Swift string and `arguments(for:)`, which hands the

@@ -143,6 +143,8 @@ struct HeaderFieldTests {
     static let forbidden = [
         "Cookie", "Authorization", "Host", "Proxy-Authorization", "Set-Cookie", "Content-Length", "Transfer-Encoding",
         "Proxy-Connection", "Proxy-Foo", "Sec-Fetch-Mode", "Sec-WebSocket-Key", "Sec-Ch-Ua", "Sec-",
+        // Hop-by-hop and expectation headers: they steer the connection or the framing, like Transfer-Encoding.
+        "Connection", "Keep-Alive", "TE", "Trailer", "Upgrade", "Expect", "connection", "UPGRADE",
     ]
 
     private func fields(_ headers: [(String, String)], allowed: Set<String>) -> Result<[FetchRecipe.Field], ExtractionRejection> {

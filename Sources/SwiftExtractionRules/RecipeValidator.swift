@@ -201,6 +201,8 @@ public enum RecipeValidator {
     /// Names a rule may never set, whatever the consumer allows: a credential, routing, or the framing of the message.
     static let forbiddenHeaders: Set<String> = [
         "cookie", "authorization", "host", "proxy-authorization", "set-cookie", "content-length", "transfer-encoding",
+        // Hop-by-hop and expectation headers steer the connection or the framing of the message, like the ones above.
+        "connection", "keep-alive", "te", "trailer", "upgrade", "expect",
     ]
     /// Prefixes of names a rule may never set.
     static let forbiddenHeaderPrefixes = ["proxy-", "sec-"]
