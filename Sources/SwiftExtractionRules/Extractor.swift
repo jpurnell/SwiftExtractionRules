@@ -76,7 +76,7 @@ extension Extractor {
     ///
     /// - Parameters:
     ///   - input: The document, as JSON text in UTF-8.
-    ///   - parameters: A value for every parameter the program declares. Extra entries are ignored.
+    ///   - parameters: A value for every parameter the program declares. Extra entries are ignored. Values are supplied by the consumer and are not size-checked on entry: an operator that consumes one pays fuel in proportion to its size, and a string produced from one that is longer than ``ExtractionLimits/inputStringBytes`` is ``ExtractionFailure/inputTooLarge``. Keep them short in the consumer.
     /// - Returns: A value that matches the extractor's ``schema``.
     /// - Throws: An ``ExtractionFailure``. A failure carries a rule's label or a signal name, never text from the input.
     public func run(_ input: Data, parameters: [String: String] = [:]) throws(ExtractionFailure) -> ExtractedValue {
@@ -92,7 +92,7 @@ extension Extractor {
     ///
     /// - Parameters:
     ///   - input: The document.
-    ///   - parameters: A value for every parameter the program declares. Extra entries are ignored.
+    ///   - parameters: A value for every parameter the program declares. Extra entries are ignored. Values are supplied by the consumer and are not size-checked on entry: an operator that consumes one pays fuel in proportion to its size, and a string produced from one that is longer than ``ExtractionLimits/inputStringBytes`` is ``ExtractionFailure/inputTooLarge``. Keep them short in the consumer.
     /// - Returns: A value that matches the extractor's ``schema``.
     /// - Throws: An ``ExtractionFailure``.
     public func run(_ input: JSONValue, parameters: [String: String] = [:]) throws(ExtractionFailure) -> ExtractedValue {

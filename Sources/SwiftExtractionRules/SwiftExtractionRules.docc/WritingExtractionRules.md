@@ -583,6 +583,12 @@ is bounded separately from size.
 cannot say both, and a consumer that raised it to read pages would also have loosened the literal and output caps, leaving
 only ``ExtractionLimits/outputBytes``. So `stringBytes` is split:
 
+*Parameters.* A parameter value is a string the consumer supplies, not part of the document, and the package does not bound it
+on entry: bounding it would make the intermediate checks below unreachable by construction (every string an operator
+produces from a bounded string is no longer than it), which would leave tested backstops as dead code. A consumer that
+passes text from outside its own code (a link, say) bounds it first. An operator that consumes a parameter pays fuel in
+proportion to its size (DECISION 15), and a string produced from one that exceeds `inputStringBytes` is `inputTooLarge`.
+
 | Where a string is | Bounded by | Default | Over it |
 |---|---|---|---|
 | a string *value* in an input document, or in a document `parseJSON` produced | ``ExtractionLimits/inputStringBytes`` | 4 MiB | `FAIL inputTooLarge` |
