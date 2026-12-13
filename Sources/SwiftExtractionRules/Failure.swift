@@ -49,10 +49,44 @@ public enum ExtractionRejection: Error, Sendable, Equatable {
     case outputDoesNotMatchSchema(path: String)
     /// A URL template carries a scheme or a host, which rules may never name.
     case disallowedURL(label: String)
-    /// A header outside the consumer's allow-list.
+    /// A header name that is not a plain token, that rules may never send (`Cookie`, `Authorization`, `Host` and the
+    /// others listed in ``FetchRecipe/headerFields(allowed:)``), or that the consumer did not allow-list. The associated
+    /// value is the name as written, cut to 64 characters.
     case disallowedHeader(String)
-    /// A selector that is too long or uses characters outside the permitted set.
+    /// A selector outside the permitted language (see ``RecipeValidator``). The associated value is the selector's
+    /// location (`jsonBlocks[1]`, `reads[0].excluding[2]`), never its text.
     case disallowedSelector(String)
     /// A golden case did not produce its expected result, so the rule set is refused.
     case goldenCaseFailed(name: String)
+    /// A page or fetch recipe is not strictly decodable: an unknown, missing or repeated member, or a member of the
+    /// wrong type.
+    case malformedRecipe
+    /// A DOM read the fixed collector does not perform: a read kind that is not on the allow-list (the associated value
+    /// is what was written, cut to 64 characters), or, as the read's name, an attribute read that carries exclusions.
+    case disallowedRead(String)
+    /// A name that is not a letter followed by up to 31 letters, digits or underscores. The associated value says where
+    /// (`reads[2].name`), never what the name was.
+    case disallowedName(String)
+    /// A name used twice where names must be unique (the second spelling, as written, cut to 64 characters).
+    case duplicateName(String)
+    /// A list longer than the recipe grammar allows. The associated value is the list's location (`reads`,
+    /// `reads[0].excluding`).
+    case tooManyEntries(String)
+    /// A path template that is not within the safe set. The associated value names the reason: `empty`, `notAbsolute`,
+    /// `length`, `emptySegment`, `dotSegment`, `character` or `placeholder`.
+    case disallowedPath(String)
+    /// A query name or value template outside the safe set. The associated value is the location
+    /// (`query[1].value`).
+    case disallowedQuery(String)
+    /// A header value that is not printable ASCII, is too long, or contains a placeholder. The associated value is the
+    /// header's name.
+    case disallowedHeaderValue(String)
+    /// A placeholder that the consumer did not declare as a parameter (or, when building a URL, supply). The associated
+    /// value is the placeholder's name.
+    case undeclaredPlaceholder(String)
+    /// A parameter value that would change the shape of a URL: too long, empty or a dot segment where it fills a whole
+    /// path segment. The associated value is the parameter's name.
+    case unsafeParameterValue(String)
+    /// The URL a recipe built does not have the scheme and host the consumer pinned, or could not be built at all.
+    case urlNotOnPinnedHost
 }

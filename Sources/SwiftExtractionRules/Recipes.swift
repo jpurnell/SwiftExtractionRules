@@ -1,0 +1,206 @@
+import Foundation
+
+/// One thing a page recipe asks the collector to read from the loaded page.
+///
+/// A read has a short ``name`` (the member of the snapshot's `dom` object it fills), a CSS ``selector`` that finds
+/// the element (the first match is used), a ``Kind`` that says what to read from it, and, for text reads, a list of
+/// selectors to ``excluding`` before the text is taken. The validator, ``RecipeValidator``, holds every part of it to a
+/// closed grammar; the collector never interprets any of it as code.
+public struct DOMRead: Sendable, Equatable {
+    /// What a read takes from the element.
+    ///
+    /// The set is closed: ``text`` and ``textWithLineBreaks`` read the element's text, and the four attributes on the
+    /// allow-list read only that attribute. There is no way to ask for markup (`innerHTML`), for an event handler or
+    /// for any other attribute, so a rule cannot read what the consumer's collector was not built to return.
+    public enum Kind: String, Sendable, Equatable, CaseIterable {
+        /// The element's text content.
+        case text
+        /// The element's text content with each `<br>` read as a line feed. The element is cloned and the exclusions are
+        /// removed from the clone, never from the live page.
+        case textWithLineBreaks
+        /// The `src` attribute.
+        case src
+        /// The `href` attribute.
+        case href
+        /// The `content` attribute.
+        case content
+        /// The `value` attribute.
+        case value
+
+        /// Whether this kind reads an attribute rather than text.
+        public var isAttribute: Bool {
+            switch self {
+            case .text, .textWithLineBreaks: false
+            case .src, .href, .content, .value: true
+            }
+        }
+    }
+
+    /// The identifier under which the value appears in the snapshot's `dom` object.
+    public var name: String
+    /// The CSS selector of the element to read. The first match is used.
+    public var selector: String
+    /// What to read from the element.
+    public var read: Kind
+    /// Selectors of descendants to remove, from a clone, before the text is read. Only text reads may have any.
+    public var excluding: [String]
+
+    /// Creates a read. Nothing is checked here: see ``RecipeValidator``.
+    public init(name: String, selector: String, read: Kind, excluding: [String] = []) {
+        self.name = name
+        self.selector = selector
+        self.read = read
+        self.excluding = excluding
+    }
+}
+
+/// What the fixed collector should read from a loaded page.
+///
+/// A page recipe is **data**: three lists of CSS selectors and read instructions that the consumer's own collector
+/// (see ``PageCollector``) carries out, in a closed grammar the validator checks. The recipe is never run as code, and
+/// its text never reaches a script as source: the collector receives it as one string argument and parses it.
+///
+/// The result of carrying a recipe out is one JSON value, the **snapshot**, which a program then reads with the
+/// ordinary operators: see <doc:WritingExtractionRules>, "Reading a page and calling an endpoint".
+///
+/// ## Decoding
+///
+/// ``init(parsing:limits:)`` reads the bytes strictly (a repeated member is refused) and ``init(from:)`` decodes through a
+/// `Decoder` (which cannot see a repeated member: see ``Program`` for the same caveat). Both refuse an unknown, missing
+/// or mistyped member with ``ExtractionRejection/malformedRecipe``. Decoding checks the shape only; whether the
+/// selectors, names and counts are acceptable is ``RecipeValidator/validate(_:)``, which a consumer calls from the
+/// validation hook of its rules store, and which ``PageCollector/arguments(for:)`` calls again before a recipe is used.
+public struct PageRecipe: Sendable, Equatable {
+    /// Selectors of elements whose text content is JSON text. Each matched element contributes one string to the
+    /// snapshot's `blocks`, selector by selector, in document order within a selector.
+    public var jsonBlocks: [String]
+    /// Selectors of elements (normally `script`) whose text content is returned raw, for the language's
+    /// `stringAfterKey`. Each matched element contributes one string to the snapshot's `scripts`.
+    public var scriptTexts: [String]
+    /// The named reads, whose values fill the snapshot's `dom` object.
+    public var reads: [DOMRead]
+
+    /// Creates a recipe. Nothing is checked here: see ``RecipeValidator``.
+    public init(jsonBlocks: [String] = [], scriptTexts: [String] = [], reads: [DOMRead] = []) {
+        self.jsonBlocks = jsonBlocks
+        self.scriptTexts = scriptTexts
+        self.reads = reads
+    }
+
+    /// Reads a recipe from its JSON bytes, strictly.
+    ///
+    /// At most ``ExtractionLimits/programBytes`` bytes are read, and no string may be longer than 8,192 bytes (no valid
+    /// recipe has one). A repeated member name anywhere is refused.
+    ///
+    /// - Throws: ``ExtractionRejection/tooLarge`` for bytes or a string over those limits,
+    ///   ``ExtractionRejection/malformedRecipe`` for anything that is not exactly the recipe shape,
+    ///   ``ExtractionRejection/disallowedRead(_:)`` for a read kind that is not one of ``DOMRead/Kind``.
+    public init(parsing data: Data, limits: ExtractionLimits = .standard) throws(ExtractionRejection) {
+        self = try RecipeCodec.page(from: try RecipeCodec.read(data, limits: limits))
+    }
+
+    /// The canonical encoding: compact JSON, every object's members in UTF-8 byte order of their names. Decoding the
+    /// result gives an equal recipe, and encoding that gives the same bytes.
+    public func encoded() -> Data {
+        JSONWriter.data(RecipeCodec.json(self))
+    }
+}
+
+/// A request a rule asks the consumer's fixed code to make: a path template, a query and some headers.
+///
+/// A fetch recipe never names a host or a scheme. The consumer pins both in its own code and calls
+/// ``url(scheme:host:parameters:)``, which builds the URL on that host, percent-encodes every parameter value so that
+/// it cannot add a path segment, a query, a fragment or userinfo, and asserts that the result is on the pinned host
+/// before returning it. Headers pass through ``headerFields(allowed:)``, which refuses what a rule must never carry (a
+/// credential, routing) even if the consumer lists it.
+///
+/// **Placeholders** are `{name}` where `name` is an identifier (a letter, then up to 31 letters, digits or
+/// underscores). They are allowed in the path and in query *values*, never in query names or headers.
+public struct FetchRecipe: Sendable, Equatable {
+    /// A name and a value: one query item or one header.
+    public struct Field: Sendable, Equatable {
+        /// The name, as written.
+        public var name: String
+        /// The value (a template, for a query item; literal text, for a header).
+        public var value: String
+
+        /// Creates a field.
+        public init(name: String, value: String) {
+            self.name = name
+            self.value = value
+        }
+    }
+
+    /// The path template: starts with `/`, at most 256 characters, with `{param}` placeholders.
+    public var path: String
+    /// The query, in order. Names may repeat. Each value is a template with `{param}` placeholders.
+    public var query: [Field]
+    /// The headers, as name and literal value.
+    public var headers: [Field]
+
+    /// Creates a recipe. Nothing is checked here: see ``RecipeValidator``.
+    public init(path: String, query: [Field] = [], headers: [Field] = []) {
+        self.path = path
+        self.query = query
+        self.headers = headers
+    }
+
+    /// Reads a recipe from its JSON bytes, strictly, as ``PageRecipe/init(parsing:limits:)`` does.
+    public init(parsing data: Data, limits: ExtractionLimits = .standard) throws(ExtractionRejection) {
+        self = try RecipeCodec.fetch(from: try RecipeCodec.read(data, limits: limits))
+    }
+
+    /// The canonical encoding, as ``PageRecipe/encoded()``.
+    public func encoded() -> Data {
+        JSONWriter.data(RecipeCodec.json(self))
+    }
+}
+
+extension DOMRead: Codable {
+    /// Decodes a read through a `Decoder`, strictly. Throws an ``ExtractionRejection`` for an invalid one.
+    public init(from decoder: any Decoder) throws {
+        self = try RecipeCodec.read(from: try JSONValue(from: decoder))
+    }
+
+    /// Encodes the read as the JSON ``PageRecipe/encoded()`` writes (member order is the encoder's).
+    public func encode(to encoder: any Encoder) throws {
+        try RecipeCodec.json(self).encode(to: encoder)
+    }
+}
+
+extension PageRecipe: Codable {
+    /// Decodes a recipe through a `Decoder`, strictly. Throws an ``ExtractionRejection`` (not a `DecodingError`) for
+    /// an invalid one. This route cannot detect a repeated member name: see ``Program``.
+    public init(from decoder: any Decoder) throws {
+        self = try RecipeCodec.page(from: try JSONValue(from: decoder))
+    }
+
+    /// Encodes the recipe as the JSON ``encoded()`` writes (member order is the encoder's).
+    public func encode(to encoder: any Encoder) throws {
+        try RecipeCodec.json(self).encode(to: encoder)
+    }
+}
+
+extension FetchRecipe.Field: Codable {
+    /// Decodes a field through a `Decoder`, strictly. Throws an ``ExtractionRejection`` for an invalid one.
+    public init(from decoder: any Decoder) throws {
+        self = try RecipeCodec.field(from: try JSONValue(from: decoder))
+    }
+
+    /// Encodes the field as `{"name": ..., "value": ...}`.
+    public func encode(to encoder: any Encoder) throws {
+        try RecipeCodec.json(self).encode(to: encoder)
+    }
+}
+
+extension FetchRecipe: Codable {
+    /// Decodes a recipe through a `Decoder`, strictly. Throws an ``ExtractionRejection`` for an invalid one.
+    public init(from decoder: any Decoder) throws {
+        self = try RecipeCodec.fetch(from: try JSONValue(from: decoder))
+    }
+
+    /// Encodes the recipe as the JSON ``encoded()`` writes (member order is the encoder's).
+    public func encode(to encoder: any Encoder) throws {
+        try RecipeCodec.json(self).encode(to: encoder)
+    }
+}

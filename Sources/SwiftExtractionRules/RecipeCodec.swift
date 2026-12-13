@@ -1,0 +1,132 @@
+import Foundation
+
+/// The one strict decoding function for recipes over ``JSONValue``, and its inverse.
+///
+/// Both routes use it: the bytes route reads with the duplicate-rejecting reader, and the `Decodable` conformances hand
+/// the decoder's value here. Everything here decides *shape*; what a selector, name or path may contain is the
+/// validator's.
+enum RecipeCodec {
+    /// The longest string a recipe's JSON may hold. The grammar's longest valid string is a 256-character path or
+    /// header value, so anything longer is refused before the validator sees it.
+    static let maximumStringBytes = 8_192
+    /// The most JSON values a recipe's bytes may hold: 16 reads of 4 exclusions each, 16 query items, 8 headers and the
+    /// selector lists come to under 400, so this is generous and bounded.
+    static let maximumNodes = 4_096
+    /// The deepest a recipe nests: object, `reads`, a read, `excluding`, a string.
+    static let maximumDepth = 6
+    /// The longest text echoed back in a rejection.
+    static let maximumEcho = 64
+
+    /// `text` cut to at most ``maximumEcho`` characters, for a rejection that names rule data.
+    static func echo(_ text: String) -> String { String(text.prefix(maximumEcho)) }
+
+    // MARK: Bytes to JSON
+
+    static func read(_ data: Data, limits: ExtractionLimits) throws(ExtractionRejection) -> JSONValue {
+        var reading = limits
+        reading.inputBytes = limits.programBytes
+        reading.jsonDepth = maximumDepth
+        reading.jsonNodes = maximumNodes
+        reading.stringBytes = maximumStringBytes
+        do {
+            return try BoundedJSON.read(data, limits: reading, duplicates: .reject)
+        } catch {
+            switch error {
+            case .inputTooLarge: throw .tooLarge
+            default: throw .malformedRecipe
+            }
+        }
+    }
+
+    // MARK: JSON to recipes
+
+    static func page(from value: JSONValue) throws(ExtractionRejection) -> PageRecipe {
+        let fields = try members(of: value, named: ["jsonBlocks", "scriptTexts", "reads"])
+        var reads: [DOMRead] = []
+        for item in try array(fields["reads"]) { reads.append(try read(from: item)) }
+        return PageRecipe(
+            jsonBlocks: try strings(fields["jsonBlocks"]),
+            scriptTexts: try strings(fields["scriptTexts"]),
+            reads: reads
+        )
+    }
+
+    static func read(from value: JSONValue) throws(ExtractionRejection) -> DOMRead {
+        let fields = try members(of: value, named: ["name", "selector", "read", "excluding"])
+        let name = try string(fields["name"])
+        let kindText = try string(fields["read"])
+        guard let kind = DOMRead.Kind(rawValue: kindText) else { throw .disallowedRead(echo(name)) }
+        return DOMRead(name: name, selector: try string(fields["selector"]), read: kind, excluding: try strings(fields["excluding"]))
+    }
+
+    static func fetch(from value: JSONValue) throws(ExtractionRejection) -> FetchRecipe {
+        let fields = try members(of: value, named: ["path", "query", "headers"])
+        var query: [FetchRecipe.Field] = []
+        for item in try array(fields["query"]) { query.append(try field(from: item)) }
+        var headers: [FetchRecipe.Field] = []
+        for item in try array(fields["headers"]) { headers.append(try field(from: item)) }
+        return FetchRecipe(path: try string(fields["path"]), query: query, headers: headers)
+    }
+
+    static func field(from value: JSONValue) throws(ExtractionRejection) -> FetchRecipe.Field {
+        let fields = try members(of: value, named: ["name", "value"])
+        return FetchRecipe.Field(name: try string(fields["name"]), value: try string(fields["value"]))
+    }
+
+    private static func members(of value: JSONValue, named names: Set<String>) throws(ExtractionRejection) -> [String: JSONValue] {
+        guard case .object(let members) = value, members.count == names.count else { throw .malformedRecipe }
+        var result: [String: JSONValue] = [:]
+        for member in members {
+            guard names.contains(member.name), result[member.name] == nil else { throw .malformedRecipe }
+            result[member.name] = member.value
+        }
+        return result
+    }
+
+    private static func string(_ value: JSONValue?) throws(ExtractionRejection) -> String {
+        guard case .string(let text)? = value else { throw .malformedRecipe }
+        return text
+    }
+
+    private static func array(_ value: JSONValue?) throws(ExtractionRejection) -> [JSONValue] {
+        guard case .array(let items)? = value else { throw .malformedRecipe }
+        return items
+    }
+
+    private static func strings(_ value: JSONValue?) throws(ExtractionRejection) -> [String] {
+        var result: [String] = []
+        for item in try array(value) { result.append(try string(item)) }
+        return result
+    }
+
+    // MARK: Recipes to JSON (members in UTF-8 byte order of their names)
+
+    static func json(_ recipe: PageRecipe) -> JSONValue {
+        .object([
+            .init(name: "jsonBlocks", value: .array(recipe.jsonBlocks.map { .string($0) })),
+            .init(name: "reads", value: .array(recipe.reads.map { json($0) })),
+            .init(name: "scriptTexts", value: .array(recipe.scriptTexts.map { .string($0) })),
+        ])
+    }
+
+    static func json(_ read: DOMRead) -> JSONValue {
+        .object([
+            .init(name: "excluding", value: .array(read.excluding.map { .string($0) })),
+            .init(name: "name", value: .string(read.name)),
+            .init(name: "read", value: .string(read.read.rawValue)),
+            .init(name: "selector", value: .string(read.selector)),
+        ])
+    }
+
+    static func json(_ recipe: FetchRecipe) -> JSONValue {
+        .object([
+            .init(name: "headers", value: .array(recipe.headers.map { json($0) })),
+            .init(name: "path", value: .string(recipe.path)),
+            .init(name: "query", value: .array(recipe.query.map { json($0) })),
+        ])
+    }
+
+    static func json(_ field: FetchRecipe.Field) -> JSONValue {
+        .object([.init(name: "name", value: .string(field.name)), .init(name: "value", value: .string(field.value))])
+    }
+}
