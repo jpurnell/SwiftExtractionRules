@@ -8,6 +8,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- `Extractor.measure(_:parameters:)` (bytes and parsed value) and `ExtractionMeasurement`: the result together with the fuel it spent, so
+  a consumer can calibrate its limits from real documents. Found necessary in the signed-rules integration review; additive.
 - `Program.init(decoding:)`: build a program from a `JSONValue` with a typed `ExtractionRejection`, for a rules body that carries its
   program as `JSONValue` and builds it in its validation step (found in the integration with the signed-rules store: an
   unknown operator decoded through `JSONDecoder` surfaces there as an anonymous decoding error, with no reason).

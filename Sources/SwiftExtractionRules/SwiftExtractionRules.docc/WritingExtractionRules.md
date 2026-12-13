@@ -514,6 +514,12 @@ first, member, input) + 3 items (member, first, asString) = **9**.
 
 ### Calibrating the fuel
 
+*Measuring it yourself.* ``Extractor/measure(_:parameters:)-(Data,_)`` runs a program exactly as `run` does and reports the
+fuel it spent (``ExtractionMeasurement/fuelUsed``) beside the result, with no second evaluation and no text from the
+input. Run it over a representative sample of your real documents, take the largest cost, and keep a margin before
+choosing ``ExtractionLimits/fuel``. The defaults below were chosen the same way, from synthetic documents; yours should come
+from your own.
+
 The default ``ExtractionLimits/fuel`` is **1,500,000**, chosen from measurement so that two things hold together.
 
 *A realistic maximal workload fits with room.* The reference program searches the whole document once with `find` (an

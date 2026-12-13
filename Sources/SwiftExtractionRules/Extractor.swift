@@ -174,3 +174,55 @@ enum JSONSize {
         return true
     }
 }
+
+/// The outcome of one evaluation together with what it cost.
+///
+/// Returned by ``Extractor/measure(_:parameters:)-(Data,_)`` so that a consumer can calibrate its
+/// ``ExtractionLimits/fuel`` and its other limits from real documents, with no need to run twice. The cost is
+/// ``fuelUsed``: the same unit the limit is stated in (see the cost table in <doc:WritingExtractionRules>). It carries no
+/// text from the input.
+public struct ExtractionMeasurement: Sendable, Equatable {
+    /// What ``Extractor/run(_:parameters:)-(Data,_)`` would have returned or thrown.
+    public let result: Result<ExtractedValue, ExtractionFailure>
+    /// The fuel the evaluation spent. Zero when it failed before evaluating (unreadable input, a missing parameter);
+    /// never more than ``ExtractionLimits/fuel``, which is what an exhausted evaluation reports.
+    public let fuelUsed: Int
+
+    /// Creates a measurement.
+    ///
+    /// - Parameters:
+    ///   - result: The result of the evaluation.
+    ///   - fuelUsed: The fuel it spent.
+    public init(result: Result<ExtractedValue, ExtractionFailure>, fuelUsed: Int) {
+        self.result = result
+        self.fuelUsed = fuelUsed
+    }
+}
+
+extension Extractor {
+    /// Evaluates exactly as ``run(_:parameters:)-(Data,_)`` does and reports what it cost.
+    ///
+    /// Use it to find out how much fuel real documents need before choosing ``ExtractionLimits/fuel``: run it over a
+    /// representative sample and keep a margin over the largest ``ExtractionMeasurement/fuelUsed``. Never throws: a failure
+    /// is in ``ExtractionMeasurement/result``.
+    ///
+    /// - Parameters:
+    ///   - input: The document, as JSON text in UTF-8.
+    ///   - parameters: A value for every parameter the program declares.
+    /// - Returns: The result and the fuel spent.
+    public func measure(_ input: Data, parameters: [String: String] = [:]) -> ExtractionMeasurement {
+        let outcome = execute(input, parameters: parameters)
+        return ExtractionMeasurement(result: outcome.result, fuelUsed: outcome.fuelUsed)
+    }
+
+    /// Evaluates exactly as ``run(_:parameters:)-(JSONValue,_)`` does and reports what it cost.
+    ///
+    /// - Parameters:
+    ///   - input: The document, already parsed.
+    ///   - parameters: A value for every parameter the program declares.
+    /// - Returns: The result and the fuel spent.
+    public func measure(_ input: JSONValue, parameters: [String: String] = [:]) -> ExtractionMeasurement {
+        let outcome = execute(input, parameters: parameters)
+        return ExtractionMeasurement(result: outcome.result, fuelUsed: outcome.fuelUsed)
+    }
+}
