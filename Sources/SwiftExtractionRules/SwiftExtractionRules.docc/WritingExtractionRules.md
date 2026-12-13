@@ -619,6 +619,13 @@ exactly its named operands (no more, no fewer, none repeated). `input` and `curr
 class in a position (a predicate where an expression belongs) is ``ExtractionRejection/malformedProgram``; a name that
 is in no class is ``ExtractionRejection/unknownOperation(_:)``.
 
+**Three routes to a `Program`, one grammar.** ``Program/init(parsing:limits:)`` reads bytes strictly and is the authority (it
+refuses a repeated member); the signing tool lints with it. ``Program/init(decoding:)`` builds one from a ``JSONValue`` the
+caller already holds, and is the route for a rules body that carries its program as `JSONValue` and builds it inside its
+validation step: a refusal then arrives as a typed ``ExtractionRejection`` the caller can report, where decoding a
+`Program` field directly through `JSONDecoder` fails as an anonymous decoding error during the body's decode. The `Decodable`
+conformance of `Program` is the third route, and shares the weakness of `init(decoding:)`: it cannot see a repeated member.
+
 | Class | Operator | JSON |
 |---|---|---|
 | root | `input` | `{"input": {}}` |

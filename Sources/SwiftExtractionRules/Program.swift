@@ -60,6 +60,21 @@ public struct Program: Sendable, Equatable {
         self = try ProgramCodec.program(parsing: data, limits: limits)
     }
 
+    /// Builds a program from a JSON value the caller already holds, strictly, with a typed reason when it is refused.
+    ///
+    /// For a rules body that carries its program as ``JSONValue`` (which is `Decodable`) and builds it inside its own
+    /// validation step: an unknown operator is then ``ExtractionRejection/unknownOperation(_:)`` and a malformed shape is
+    /// ``ExtractionRejection/malformedProgram``, reported to the caller as a reason. Decoding a `Program` field directly
+    /// through a `Decoder` also works, but a failure there surfaces as a decoding error with no reason. The same grammar
+    /// and the same checks as ``init(parsing:limits:)``, with one difference: a repeated member name has already been
+    /// resolved by whoever produced the value, so this route cannot detect it (see ``Program``).
+    ///
+    /// - Parameter value: The program as parsed JSON.
+    /// - Throws: ``ExtractionRejection/malformedProgram`` or ``ExtractionRejection/unknownOperation(_:)``.
+    public init(decoding value: JSONValue) throws(ExtractionRejection) {
+        self = try ProgramCodec.program(from: value)
+    }
+
     /// The canonical encoding: compact JSON, every object's members in UTF-8 byte order of their names.
     ///
     /// Decoding the result gives a program equal to this one, and encoding that gives the same bytes, so the form is

@@ -8,6 +8,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- `Program.init(decoding:)`: build a program from a `JSONValue` with a typed `ExtractionRejection`, for a rules body that carries its
+  program as `JSONValue` and builds it in its validation step (found in the integration with the signed-rules store: an
+  unknown operator decoded through `JSONDecoder` surfaces there as an anonymous decoding error, with no reason).
 - The package scaffold.
 - `BoundedJSON`: a strict, iterative, linear-time RFC 8259 reader with limits on bytes, depth, nodes, string length
   and number length, document-order objects, and a duplicate-member policy (`lastWins` or `reject`).
