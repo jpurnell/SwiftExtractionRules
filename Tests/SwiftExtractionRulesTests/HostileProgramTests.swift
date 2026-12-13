@@ -8,6 +8,7 @@ let catalogueSchema = Schema.record([
     "items": .list(.record(["kind": .string, "url": .url, "width": .integer, "height": .integer])),
 ])
 
+extension HeavyTests {
 /// Hostile program bytes. Each asserts a wall-clock bound (generous for a debug build) and, by finishing, that nothing
 /// crashes or recurses without bound.
 @Suite("Hostile program bytes", .serialized)
@@ -127,7 +128,9 @@ struct HostileProgramTests {
         #expect(rejection(of: program, schema: schema, limits: raised) == .tooDeep)
     }
 }
+}
 
+extension HeavyTests {
 /// A seeded byte mutator over valid programs: whatever it produces is either refused or a program that round-trips.
 @Suite("Mutated program bytes", .serialized)
 struct MutatedProgramTests {
@@ -233,4 +236,5 @@ struct MutatedProgramTests {
             return
         }
     }
+}
 }

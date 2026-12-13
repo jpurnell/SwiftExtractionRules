@@ -5,6 +5,7 @@ import os
 import Testing
 @testable import SwiftExtractionRules
 
+extension HeavyTests {
 /// Time and memory for an 8 MiB document of realistic shape.
 ///
 /// How it is measured: `ContinuousClock` around one `BoundedJSON.read`, best of three; memory is the process's
@@ -78,4 +79,5 @@ struct PerformanceTests {
         withExtendedLifetime(result) {}
         #endif
     }
+}
 }

@@ -84,6 +84,10 @@ struct Evaluator {
     /// beyond the item and a long one cannot be scanned for the price of one step.
     private static func scanSurcharge(_ bytes: Int) -> Int { bytes >> 10 }
 
+    /// Extra fuel for a substring search, or for checking and parsing a URL, of a string of `bytes`: one per 256 bytes,
+    /// because either does more work per byte than a comparison.
+    private static func searchSurcharge(_ bytes: Int) -> Int { bytes >> 8 }
+
     /// Extra fuel for a member lookup in an object of `count` members: one per 64 members.
     private static func lookupSurcharge(_ count: Int) -> Int { count >> 6 }
 
@@ -258,8 +262,17 @@ struct Evaluator {
 
     /// Whether two strings have the same Unicode scalars, which is the same UTF-8 bytes: no normalisation, no folding.
     static func sameScalars(_ lhs: String, _ rhs: String) -> Bool {
-        guard lhs.utf8.count == rhs.utf8.count else { return false }
-        return lhs.utf8.elementsEqual(rhs.utf8)
+        let count = lhs.utf8.count
+        guard count == rhs.utf8.count else { return false }
+        guard count > 0 else { return true }
+        var left = lhs
+        var right = rhs
+        return left.withUTF8 { a in
+            right.withUTF8 { b in
+                guard let first = a.baseAddress, let second = b.baseAddress else { return false }
+                return memcmp(first, second, count) == 0
+            }
+        }
     }
 
     // MARK: Search
@@ -378,7 +391,7 @@ struct Evaluator {
             return text.utf8.starts(with: prefix.utf8)
         case .contains(let name, let needle):
             guard case .string(let text)? = try lookup(members, name) else { return false }
-            try charge(Self.scanSurcharge(text.utf8.count))
+            try charge(Self.searchSurcharge(text.utf8.count))
             return Self.containsBytes(text, needle)
         case .any(let predicates):
             for inner in predicates {
@@ -411,25 +424,32 @@ struct Evaluator {
         }
     }
 
-    /// Whether the UTF-8 bytes of `needle` occur in those of `text`: Knuth-Morris-Pratt, linear in both.
+    /// Whether the UTF-8 bytes of `needle` occur in those of `text`: Knuth-Morris-Pratt, linear in both, and no longer
+    /// than the text because a needle longer than the text is refused before any table is built.
     private static func containsBytes(_ text: String, _ needle: String) -> Bool {
-        let hay = Array(text.utf8)
-        let pattern = Array(needle.utf8)
-        guard !pattern.isEmpty, pattern.count <= hay.count else { return false }
-        var failure = [Int](repeating: 0, count: pattern.count)
-        var matched = 0
-        for index in 1..<max(pattern.count, 1) where index < pattern.count {
-            while matched > 0, pattern[index] != pattern[matched] { matched = failure[matched - 1] }
-            if pattern[index] == pattern[matched] { matched += 1 }
-            failure[index] = matched
+        guard needle.utf8.count <= text.utf8.count, !needle.isEmpty else { return false }
+        var hay = text
+        var pattern = needle
+        return hay.withUTF8 { haystack in
+            pattern.withUTF8 { target in
+                var failure = [Int](repeating: 0, count: target.count)
+                var matched = 0
+                var index = 1
+                while index < target.count {
+                    while matched > 0, target[index] != target[matched] { matched = failure[matched - 1] }
+                    if target[index] == target[matched] { matched += 1 }
+                    failure[index] = matched
+                    index += 1
+                }
+                matched = 0
+                for byte in haystack {
+                    while matched > 0, byte != target[matched] { matched = failure[matched - 1] }
+                    if byte == target[matched] { matched += 1 }
+                    if matched == target.count { return true }
+                }
+                return false
+            }
         }
-        matched = 0
-        for byte in hay {
-            while matched > 0, byte != pattern[matched] { matched = failure[matched - 1] }
-            if byte == pattern[matched] { matched += 1 }
-            if matched == pattern.count { return true }
-        }
-        return false
     }
 
     // MARK: Numbers
@@ -586,7 +606,7 @@ struct Evaluator {
             try charge(1)
             guard case .json(let value, _) = item else { continue }
             guard case .string(let text) = value else { throw .wrongType(label: label) }
-            try charge(Self.scanSurcharge(text.utf8.count))
+            try charge(Self.searchSurcharge(text.utf8.count))
             guard let url = URLCheck.acceptable(text, maxBytes: limits.stringBytes) else { throw .wrongType(label: label) }
             items.append(.output(.url(url)))
         }

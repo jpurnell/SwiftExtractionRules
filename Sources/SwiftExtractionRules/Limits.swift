@@ -27,8 +27,14 @@ public struct ExtractionLimits: Sendable, Equatable {
     public var jsonDepth = 64
     /// The most JSON values (of any kind, containers included) accepted in one document.
     public var jsonNodes = 500_000
-    /// Evaluation steps allowed per evaluation.
-    public var fuel = 200_000
+    /// Evaluation steps allowed per evaluation: 1,500,000 by default.
+    ///
+    /// Calibrated by measurement (see <doc:WritingExtractionRules>, "Calibrating the fuel"): a program that searches a
+    /// document of the largest size the other defaults admit (500,000 nodes, nearly 8 MiB) once with `find`, maps
+    /// 3,000 more items and builds a 1,000-record output costs about 820,000, so the default leaves that workload
+    /// nearly twice its cost; and running the dearest fuel unit until the fuel is gone takes about a second in a
+    /// release build, which is the bound the default exists to keep. Fuel is the consumer's to set and never the rules'.
+    public var fuel = 1_500_000
     /// The most output records.
     public var outputRecords = 1_000
     /// The most bytes of output.

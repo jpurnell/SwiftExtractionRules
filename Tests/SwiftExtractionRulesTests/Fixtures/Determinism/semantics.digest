@@ -1,0 +1,288 @@
+total bba063b45552eee5
+00282c7569d9f9bd worked: malformed block text is skipped, and the entry is still found in the next block
+00282c7569d9f9bd worked: spelling one (variants[]) in a JSON block: the largest version wins
+00282c7569d9f9bd worked: the entry is found anywhere in a larger document (nested four levels deep)
+00282c7569d9f9bd worked: the fullest object wins among several with the right id (most members)
+01a107199a0b3226 asInteger: wrong type outside required is silently absent
+01a107199a0b3226 asString: wrong type outside required is silently absent
+01a107199a0b3226 asURL: an absent URL under optional is just absent
+01a107199a0b3226 coalesce: all empty is empty
+01a107199a0b3226 coalesce: member yielding an empty array is non-empty, so it stops the search
+01a107199a0b3226 element: a null element is absent
+01a107199a0b3226 element: of an object is skipped
+01a107199a0b3226 element: past the end is empty
+01a107199a0b3226 first: of nothing is nothing
+01a107199a0b3226 input: JSON null is the empty sequence, not a value
+01a107199a0b3226 input: a scalar document is a value (and member of it is empty)
+01a107199a0b3226 maxBy: an empty input is empty
+01a107199a0b3226 maxBy: when no element has a key the result is empty
+01a107199a0b3226 member: a null value is absent
+01a107199a0b3226 member: a repeated name whose last value is null is absent; the earlier one is not consulted
+01a107199a0b3226 member: absent is the empty sequence
+01a107199a0b3226 member: names are case sensitive
+01a107199a0b3226 member: names are compared as exact scalars, not by canonical equivalence
+01a107199a0b3226 member: of a string is skipped
+01a107199a0b3226 member: of an array is skipped
+01a107199a0b3226 parseJSON: a value that is not a string is skipped
+01a107199a0b3226 parseJSON: malformed inner text is absent, not a failure
+01a107199a0b3226 parseJSON: the text 'null' is no value
+01a107199a0b3226 stringAfterKey: a colon is required
+01a107199a0b3226 stringAfterKey: a lone surrogate escape is no match
+01a107199a0b3226 stringAfterKey: a non-breaking space is not whitespace
+01a107199a0b3226 stringAfterKey: a raw newline inside the string is no match
+01a107199a0b3226 stringAfterKey: an equals sign is not a colon
+01a107199a0b3226 stringAfterKey: an invalid escape is no match
+01a107199a0b3226 stringAfterKey: an unterminated string is no match
+01a107199a0b3226 stringAfterKey: the key inside an escaped (embedded) string is not a candidate
+01a107199a0b3226 stringAfterKey: the key must match exactly: a longer key is not the key
+01a107199a0b3226 stringAfterKey: the key must match exactly: a prefix of the key is not the key
+01a107199a0b3226 stringAfterKey: the value must be a string literal, not a number
+01a107199a0b3226 stringAfterKey: the value must be a string literal, not an object
+01a107199a0b3226 trimmed: a value that is not a string is skipped
+01a107199a0b3226 trimmed: followed by nonEmpty, all white space is absent
+01b9996ed62252e5 asBoolean: false
+0a88aa2d24083207 fuel: P1 with one less is budgetExceeded
+0a88aa2d24083207 fuel: find with one less is budgetExceeded
+0a88aa2d24083207 fuel: maxDepth 1, one less
+0a88aa2d24083207 fuel: parseJSON of 17 bytes, one less
+0a88aa2d24083207 fuel: parseJSON with one less is budgetExceeded
+0a88aa2d24083207 fuel: running out comes before a later missing (fuel 5 stops at the sixth node)
+0a88aa2d24083207 fuel: stringAfterKey of 65 bytes costs 2 for the scan, so 12 is one short
+0a88aa2d24083207 fuel: the list over three elements with one less is budgetExceeded
+0a88aa2d24083207 fuel: zero fuel cannot even evaluate the first node
+0a88aa2d24083207 outputBytes: an integer counts 8 bytes (limit 8 is too few)
+0a88aa2d24083207 outputBytes: multi-byte text over the limit
+0a88aa2d24083207 outputBytes: one byte over is budgetExceeded
+0a88aa2d24083207 outputRecords: one element over the limit is budgetExceeded, with no partial output
+0a88aa2d24083207 outputRecords: the limit is shared by every list in the output
+0bb61c365944062a outputBytes: a record of exactly the limit is accepted (key v = 1 byte, value abcd = 4 bytes)
+1002aff65d6ff7ff asBoolean: absent is missing
+1002aff65d6ff7ff asInteger: absent is missing
+1002aff65d6ff7ff asString: absent is missing, not wrongType
+1002aff65d6ff7ff asString: null is absent, so missing
+1002aff65d6ff7ff coalesce: when every alternative is empty and none was wrong-typed, required reports missing
+1002aff65d6ff7ff fuel: with enough fuel the same input is missing
+1002aff65d6ff7ff nonEmpty: an empty string is clean-absent, not wrongType
+1002aff65d6ff7ff nonEmpty: on an output list
+1002aff65d6ff7ff optional: clears the unusable mark, so a wrong-typed value is simply absent
+1008d215fae0b038 stringAfterKey: over a sequence, the first match of each string
+1319556743242cf4 stringAfterKey: the first valid match wins
+19a9ab1b2b50e80f nonEmpty: the empty array is absent
+19a9ab1b2b50e80f nonEmpty: the empty object is absent
+19a9ab1b2b50e80f nonEmpty: the empty string is absent
+1a0c0d5c3af7489d worked: a carousel: one item per slide, in order, the second a video
+1a9b2882bd610669 element: over a sequence of arrays takes that index of each
+1ac6679a41d45bbf asURL: a bare % is wrongType
+1ac6679a41d45bbf asURL: a non-ASCII host is wrongType (it must be punycode)
+1ac6679a41d45bbf asURL: a number is wrongType
+1ac6679a41d45bbf asURL: a relative path is wrongType
+1ac6679a41d45bbf asURL: a scheme-relative URL is wrongType
+1ac6679a41d45bbf asURL: a space is wrongType
+1ac6679a41d45bbf asURL: a wrong URL fails even under optional (no silent drop)
+1ac6679a41d45bbf asURL: an empty host is wrongType
+1ac6679a41d45bbf asURL: another scheme is wrongType
+1ac6679a41d45bbf asURL: http is wrongType with the asURL label
+1ac6679a41d45bbf asURL: the empty string is wrongType
+1ac6679a41d45bbf asURL: user information is wrongType
+1c835e68f4c7a65c worked: an http address is wrongType, named by the asURL label
+20a76915727bec11 literal: a string
+20a76915727bec11 trimmed: leading and trailing white space
+20b5861c8ef59a23 limits: iterationNesting 3 admits three nested lists
+20c80b5b87692dd6 coalesce: a later signal IS reached when everything before is empty
+20c80b5b87692dd6 ifExists: an untaken else is not evaluated, and a taken signal ends it
+20c80b5b87692dd6 rejected: a program that can only signal still needs a schema it can satisfy: a signal matches any schema
+20c80b5b87692dd6 signal: and when the signal's field sorts first, the signal wins over a later missing
+22be38885bda3dc5 worked: an empty slides array is missing items (an absent slides array would fall back to the entry itself)
+22d4c843afcc8a30 param: a supplied parameter that is not declared is ignored
+22d4c843afcc8a30 param: yields the supplied string
+241ea1e7901048e7 param: a declared parameter that is not supplied is parameterMissing, before the input is read
+24801f911ece0d68 filter equals a parameter
+271cd5514545ca1d asURL: an absent first URL does fall back to the second
+29239378a0c8055d elements: iterates arrays in order and skips null elements
+29239378a0c8055d filter all: every one holds
+29239378a0c8055d filter all: the second condition cuts the first
+29239378a0c8055d filter startsWith: prefix of a string member
+29239378a0c8055d let: a name bound inside a list element is fresh for every element
+29239378a0c8055d member: over a sequence, every object contributes and the rest are skipped, in order
+29239378a0c8055d outputRecords: skipped elements do not count
+2acba3d3074299dd trimmed: interior white space is kept
+2b8814a9501db3f3 worked: spelling two (renditions.edges[].node) in a script string, found past a decoy with another id
+2c4cd0588de0d9b7 limits: stringBytes bounds a literal (exactly 5 bytes is accepted)
+2c4cd0588de0d9b7 stringBytes: an input string of exactly the limit is read
+2d2f61ab5a0d257f filter equals a literal number: the string 1 is not the number 1
+2d2f61ab5a0d257f filter equals: true equals true and not the string true
+2d2f61ab5a0d257f filter has: items that are not objects are never kept
+2d2f61ab5a0d257f filter oneOf: a string never matches a number
+2d2f61ab5a0d257f limits: a sequence of iterations is not nesting (elements of elements is level 1)
+2d2f61ab5a0d257f nonEmpty: on an output list that has elements
+2f16da9eff1c3969 asURL: with a port, a query and a fragment
+2fd47dd8645ce057 stringAfterKey: unescaping: a surrogate pair is one scalar
+318f8ecccf771eff worked: no sizes at all: the first version wins and width and height are 0
+318f8ecccf771eff worked: sizes that are strings are not numbers: the key is 0 and the size falls back to 0
+39132f23dd01e1b2 input: repeated member names are accepted, last wins
+39132f23dd01e1b2 member: a repeated name yields the LAST
+39132f23dd01e1b2 parseJSON: repeated names inside parsed text are last-wins
+3a155c496290c846 list: a required inside an element that fails ends the whole evaluation, it does not skip the element
+3c54fc460a2440e1 worked: the largest version has no address: missing, named by the rule's label
+427458039d0a6fc9 stringAfterKey: unescaping: quotes, backslash, slash, controls and \u escapes
+42e1f57578d30841 find: maxDepth 2 does not visit a.sub (depth 3), so a1 is not found
+442c26846bf5b2bf maxBy: multiply overflow (2^62 * 2 = 2^63 > Int.max) is no key, so that element is skipped
+46c5252c1831d2a6 fuel: stringAfterKey charges one per 64 bytes scanned (64 bytes: 1): exactly 12
+46c5252c1831d2a6 fuel: stringAfterKey of 65 bytes with 13
+46c5252c1831d2a6 stringAfterKey: a key with non-ASCII characters is matched by bytes
+46c5252c1831d2a6 stringAfterKey: no string context is tracked: a string that equals the key, followed by a colon, matches
+46c5252c1831d2a6 stringAfterKey: no whitespace is also fine
+46c5252c1831d2a6 stringAfterKey: whitespace (space, tab, newline, carriage return) is allowed around the colon
+4c32a58e748c0026 asInteger: zero and negative
+4e273823a3e6971b ifExists: the then branch when the condition yields a value
+4e51a2833b7ee7ed asInteger: an integer literal
+50bd3b56fcd57de9 find: maxDepth 3 reaches a.sub (depth 3)
+50bd3b56fcd57de9 find: pre-order, includes the starting object, outer before inner, document order
+57dc5f273c304ef1 ifExists: a null member is none
+57dc5f273c304ef1 ifExists: the else branch when it yields none
+58ff732c22c693a0 fuel: find charges one per node visited and one per predicate node on objects: exactly 16
+58ff732c22c693a0 fuel: maxDepth bounds what find visits and so what it costs (depth 1 skips the two numbers: 14)
+59653b72b35fef06 record: an absent optional field is omitted, not null
+5aceec88b22099d8 param: the first missing parameter in declaration order is the one named
+5acefe88b220b86e input: a parameter problem is reported before the input is read
+5df70a0c1bb80d31 list: a list of records
+60643726ea942737 parseJSON: malformed inner text under required is missing, with the rule's label
+6412279d51c6f1a8 parseJSON: twice, JSON in a string in a string, is within the default of two expansions
+652b6b28263c7450 ifExists: the condition is the sequence, not the coercion: an unusable value is still none after asInteger
+658823743258f7c2 worked: no entry with the code is the gone signal
+672e208e841ccd22 stringAfterKey: an empty string is a match
+672e208e841ccd22 trimmed: all white space leaves the empty string, which is present
+6e46242b9d9634b5 maxBy: memberCount of something that is not an object is no key
+767ebc8dd35e96ab find: a starting node that is an array is traversed but cannot match
+767ebc8dd35e96ab maxBy: the result is the element itself, usable by further navigation
+7c3974077d8a6933 stringAfterKey: the string literal after "key" and a colon, unescaped
+8187f733fb1a9212 maxBy: 3037000499^2 fits in Int and 3037000500^2 does not, so the larger by value is skipped for overflow
+81c878b17375a99f nonEmpty: a non-empty array passes
+81c878b17375a99f nonEmpty: a non-empty object passes
+81c878b17375a99f nonEmpty: a non-empty string passes
+81c878b17375a99f nonEmpty: false passes
+81c878b17375a99f nonEmpty: the number 0 passes
+8531d12b19cb2622 coalesce: an empty array is a value, not an empty sequence, so it stops the search
+8531d12b19cb2622 coalesce: order matters
+8531d12b19cb2622 coalesce: skips an empty alternative
+8531d12b19cb2622 parseJSON: malformed inner text lets a fallback run
+8659de995ccd6922 asURL: a wrong URL is not a fallback condition: coalesce does not move on to the next URL
+8932317348336c8e find: equals against a parameter
+8d01f62b1dfaa1eb coalesce: later alternatives are not evaluated once one is non-empty (the signal is never reached)
+8d01f62b1dfaa1eb coalesce: the first non-empty alternative
+8dc1fb82708c1b27 trimmed: zero width space is not White_Space and stays
+8e8adf1b6852ed88 ifExists: only the chosen branch is evaluated
+8e8adf1b6852ed88 stringAfterKey: a failed candidate does not stop the scan: the next one is tried
+8e8adf1b6852ed88 stringAfterKey: a failed candidate with a bad escape does not stop the scan
+8f0a1f8e09cddade elements: an empty array gives an empty list
+8f0a1f8e09cddade elements: an object is not iterated
+8f0a1f8e09cddade filter all: stops at the first that fails and does not evaluate the rest
+8f0a1f8e09cddade filter contains: no normalisation, so e + combining accent is not the precomposed letter
+8f0a1f8e09cddade filter equals a literal string: no coercion, the number 2 is not the string 2
+8f0a1f8e09cddade filter equals: an empty `to` is false
+8f0a1f8e09cddade filter equals: strings equal by exact scalars, not canonical equivalence
+8f0a1f8e09cddade filter has: a null member does not count
+8f0a1f8e09cddade filter startsWith: a non-string member is false
+8f0a1f8e09cddade filter startsWith: case sensitive
+8f0a1f8e09cddade find: no match gives the empty list
+8f0a1f8e09cddade find: strings are not searched, so JSON inside a string is not found
+8f0a1f8e09cddade limits: find.maxDepth 512 (the JSON depth ceiling) is accepted
+8f0a1f8e09cddade limits: oneOf may list 64 values
+90ebc82bb135b509 element: the last index
+9568ded39a17a149 fuel: parseJSON charges one per 16 bytes parsed (7 bytes: 1): exactly 14
+9568ded39a17a149 fuel: parseJSON of 17 bytes costs 2 for the parse, so 15
+9568ded39a17a149 outputBytes: an integer counts 8 bytes (key 1 + 8 = 9)
+9568ded39a17a149 parseJSON: the inner document at exactly the depth limit is read
+956cdad39a1b8354 asInteger: -0 is the integer 0
+956cdad39a1b8354 asInteger: -0 written as -0 is the integer 0
+956fdad39a1db92b asInteger: a wrong-typed first alternative does fall back (unlike a URL)
+9576ded39a23dea5 literal: an integer, read as an integer
+9576ded39a23dea5 parseJSON: a scalar document is a value (the string '5' parses to the number 5)
+96012a80fd5b2193 limits: iterationNesting exactly 2 for a list in a list is accepted
+9679ced57ab39a37 ifExists: false, 0, the empty string and the empty array are all values
+9987f12bb6129e02 maxBy: 1080.0 is not an integer literal, so it has no key
+9987f12bb6129e02 maxBy: a non-integer number has no key (1.5 is not an integer literal)
+9987f12bb6129e02 maxBy: a numeric string has no key; strings are never parsed
+9987f12bb6129e02 maxBy: an element with no key is skipped
+9987f12bb6129e02 maxBy: keys may be negative, and -2 is larger than -5
+9987f12bb6129e02 maxBy: memberCount counts members, ties to the earliest
+9987f12bb6129e02 maxBy: the largest key wins (640x480 = 307200 < 1280x960 = 1228800)
+9987f12bb6129e02 maxBy: the largest wins wherever it is
+9987f12bb6129e02 maxBy: ties among the largest go to the earliest of them
+9b2a460a877efc04 record: fields are evaluated in ascending name order, so the earliest-named failure is reported
+a1e8d59961746759 filter equals: integer 2 equals the number 2
+a1e8d59961746759 filter equals: numbers equal by value, so 2 equals 2.0
+a226bcd29d5f8e32 input: a byte order mark is inputMalformed
+a226bcd29d5f8e32 input: an empty document is inputMalformed
+a226bcd29d5f8e32 input: text that is not JSON is inputMalformed
+a226bcd29d5f8e32 input: trailing garbage is inputMalformed
+a26819e9113e2aed let: a name is visible inside nested iteration
+a30a162bbbb1fb4b element: index 0
+a30a162bbbb1fb4b first: of many is the first in document order
+a30a162bbbb1fb4b let: the bound value is the whole sequence
+a30a162bbbb1fb4b maxBy: a product of exactly 2^62 fits, and is larger than 2^62 - 1
+a30a162bbbb1fb4b maxBy: memberCount counts null-valued members (a has id and n, b has id and x: tie, earliest)
+a30a162bbbb1fb4b maxBy: orZero gives every element key 0, so the first wins
+a30a162bbbb1fb4b maxBy: ties go to the earliest
+a54aa6de05a3437e asBoolean: true
+a54aa6de05a3437e literal: a boolean
+abe0cfadcd724b4e asURL: the scheme is case-insensitive and the text is kept as written
+b6c597f18056e316 asURL: absent is missing with the label of the enclosing required
+b720e4ca0ff3fcbe signal: ends the whole evaluation with the named signal
+b720e4ca0ff3fcbe signal: the program decides with ifExists and startsWith on the path
+b720e4ca0ff3fcbe worked: the login path is a signal, whatever else the document holds
+b8c8eeea2599e616 list: elements keep the order of `over`
+b8d762280321e58e elements: over a sequence concatenates the arrays in order
+b8d762280321e58e filter contains: substring of a string member
+b8d762280321e58e filter has: members that are present
+b8d762280321e58e find: over a sequence searches each starting item in order
+b8d762280321e58e fuel: a list over three elements costs exactly 22
+b8d762280321e58e fuel: more fuel never changes the value (monotonic): 22 and 22,000 agree
+b8d762280321e58e outputRecords: a list of exactly the limit is accepted
+bb5e826792f6bba7 signal: a field evaluated earlier fails first (fields run in ascending name order, not document order)
+c4c9b4c0e583ac63 asURL: an https URL
+c736174f9426c9ee filter any: at least one holds
+c736174f9426c9ee filter any: stops at the first that holds and does not evaluate the rest
+cf05d460e613311c asInteger: Int.max is an integer
+d3273e2b45f34653 let: binds the value once and ref reads it
+d4badc70ec1e030b filter oneOf: any listed literal, by type
+d6191d7198207cac elements: an element that is not a string is skipped by asString inside a list, not a failure
+d6191d7198207cac list: an element expression that is empty is skipped
+d9cf48fd8001f9ce asBoolean: the number 1 is wrongType
+d9cf48fd8001f9ce asBoolean: the string true is wrongType
+d9cf48fd8001f9ce asInteger: 1080.0 is wrongType (not an integer literal)
+d9cf48fd8001f9ce asInteger: a boolean is wrongType
+d9cf48fd8001f9ce asInteger: a fraction is wrongType
+d9cf48fd8001f9ce asInteger: a numeric string is wrongType, never parsed
+d9cf48fd8001f9ce asInteger: an exponent is wrongType
+d9cf48fd8001f9ce asInteger: an integer too large for Int is wrongType
+d9cf48fd8001f9ce asString: a boolean is wrongType
+d9cf48fd8001f9ce asString: a number is wrongType, not converted
+d9cf48fd8001f9ce asString: an array is wrongType
+d9cf48fd8001f9ce asString: an object is wrongType
+d9cf48fd8001f9ce coalesce: when every alternative is empty and one was wrong-typed, required reports wrongType
+d9cf48fd8001f9ce ifExists: carries the unusable mark of the chosen branch
+d9cf48fd8001f9ce let: ref carries the unusable mark of the bound value
+d9cf48fd8001f9ce literal: a string is not an integer even if it looks like one
+e67090aef12ef30e find: maxDepth 1 visits only the root and the kids array, so only the root is found
+e85c127353396782 outputBytes: multi-byte text counts UTF-8 bytes (key 1 + two 2-byte letters = 5)
+f033872be72cbbe4 asString: a string
+f033872be72cbbe4 fuel: P1 costs exactly 9 on {"a":"x"}, and 9 is enough
+f033872be72cbbe4 input: a non-null document is yielded as itself
+f033872be72cbbe4 input: exactly the byte limit is read (9 bytes)
+f033872be72cbbe4 limits: programDepth exactly the program's depth 6 is accepted
+f033872be72cbbe4 limits: programNodes exactly the program's 6 nodes is accepted
+f033872be72cbbe4 member: present
+f033872be72cbbe4 parseJSON: a JSON document inside a string
+f033872be72cbbe4 rejected: a label of exactly 64 printable ASCII characters is accepted
+f033872be72cbbe4 signal: the other branch of the same program
+f033872be72cbbe4 trimmed: Unicode White_Space, such as no-break space and em space
+f4fbba7da8762bec input: over the byte limit is inputTooLarge, even though it is also not JSON
+f4fbba7da8762bec input: over the depth limit is inputTooLarge
+f4fbba7da8762bec input: over the node limit is inputTooLarge
+f4fbba7da8762bec parseJSON: a third nested expansion is inputTooLarge
+f4fbba7da8762bec parseJSON: the inner document obeys the depth limit (4 deep with jsonDepth 3)
+f4fbba7da8762bec parseJSON: with parseExpansions 0 no expansion is allowed
+f4fbba7da8762bec parseJSON: with parseExpansions 1 a second expansion is inputTooLarge
+f4fbba7da8762bec stringBytes: an input string one byte over is inputTooLarge
+fc6fe6ad4ae57ba8 list: current is the item being mapped, and a nested list maps a nested item

@@ -1,4 +1,5 @@
 import Foundation
+import Testing
 @testable import SwiftExtractionRules
 
 /// Shorthand: the UTF-8 bytes of a string literal.
@@ -123,3 +124,11 @@ func physicalFootprint() -> (current: UInt64, peak: UInt64)? {
     return nil
     #endif
 }
+
+/// The parent of every suite that measures time or memory or allocates tens of megabytes.
+///
+/// Swift Testing runs suites in parallel, and `phys_footprint` is the whole process's, so a memory measurement taken
+/// while another suite builds an 8 MiB document is wrong. A serialized parent runs everything nested in it one test at a
+/// time.
+@Suite("Heavy: time and memory measurements", .serialized)
+enum HeavyTests {}

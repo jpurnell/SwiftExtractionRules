@@ -2,6 +2,7 @@ import Foundation
 import Testing
 @testable import SwiftExtractionRules
 
+extension HeavyTests {
 /// Hostile inputs. Each asserts a wall-clock bound (generous for a debug build, stated per test) and, by finishing at
 /// all, that nothing crashes or recurses without bound.
 @Suite("Hostile inputs", .serialized)
@@ -133,4 +134,5 @@ struct HostileInputTests {
             #expect(attempt(text) == .failure(.inputMalformed), "\(text)")
         }
     }
+}
 }
