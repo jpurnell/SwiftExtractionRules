@@ -78,7 +78,7 @@ enum SemanticFixtures {
 
     static let limitFields: Set<String> = [
         "programNodes", "programDepth", "iterationNesting", "inputBytes", "jsonDepth", "jsonNodes", "fuel",
-        "outputRecords", "outputBytes", "stringBytes", "programBytes", "parseExpansions",
+        "outputRecords", "outputBytes", "stringBytes", "inputStringBytes", "programBytes", "parseExpansions",
     ]
     static let failureNames: Set<String> = [
         "inputTooLarge", "inputMalformed", "parameterMissing", "missing", "wrongType", "budgetExceeded", "signal",
@@ -156,6 +156,7 @@ enum SemanticFixtures {
                 case "outputRecords": limits.outputRecords = amount
                 case "outputBytes": limits.outputBytes = amount
                 case "stringBytes": limits.stringBytes = amount
+                case "inputStringBytes": limits.inputStringBytes = amount
                 case "programBytes": limits.programBytes = amount
                 default: limits.parseExpansions = amount
                 }

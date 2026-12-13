@@ -1,4 +1,4 @@
-total bba063b45552eee5
+total f6d515c4400b7fa4
 00282c7569d9f9bd worked: malformed block text is skipped, and the entry is still found in the next block
 00282c7569d9f9bd worked: spelling one (variants[]) in a JSON block: the largest version wins
 00282c7569d9f9bd worked: the entry is found anywhere in a larger document (nested four levels deep)
@@ -55,6 +55,9 @@ total bba063b45552eee5
 0a88aa2d24083207 outputBytes: one byte over is budgetExceeded
 0a88aa2d24083207 outputRecords: one element over the limit is budgetExceeded, with no partial output
 0a88aa2d24083207 outputRecords: the limit is shared by every list in the output
+0a88aa2d24083207 stringBytes: a stringAfterKey result over the limit is found, and emitting it is budgetExceeded
+0a88aa2d24083207 stringBytes: a trimmed result over the limit is budgetExceeded
+0a88aa2d24083207 stringBytes: an output string one byte over is budgetExceeded although the input string was read
 0bb61c365944062a outputBytes: a record of exactly the limit is accepted (key v = 1 byte, value abcd = 4 bytes)
 1002aff65d6ff7ff asBoolean: absent is missing
 1002aff65d6ff7ff asInteger: absent is missing
@@ -107,8 +110,10 @@ total bba063b45552eee5
 29239378a0c8055d outputRecords: skipped elements do not count
 2acba3d3074299dd trimmed: interior white space is kept
 2b8814a9501db3f3 worked: spelling two (renditions.edges[].node) in a script string, found past a decoy with another id
+2c4cd0588de0d9b7 inputStringBytes: a string of exactly the limit inside a parseJSON document is read
+2c4cd0588de0d9b7 inputStringBytes: an input string of exactly the limit is read
 2c4cd0588de0d9b7 limits: stringBytes bounds a literal (exactly 5 bytes is accepted)
-2c4cd0588de0d9b7 stringBytes: an input string of exactly the limit is read
+2c4cd0588de0d9b7 stringBytes: an output string of exactly the limit is emitted
 2d2f61ab5a0d257f filter equals a literal number: the string 1 is not the number 1
 2d2f61ab5a0d257f filter equals: true equals true and not the string true
 2d2f61ab5a0d257f filter has: items that are not objects are never kept
@@ -135,6 +140,8 @@ total bba063b45552eee5
 46c5252c1831d2a6 stringAfterKey: whitespace (space, tab, newline, carriage return) is allowed around the colon
 4c32a58e748c0026 asInteger: zero and negative
 4e273823a3e6971b ifExists: the then branch when the condition yields a value
+4e273823a3e6971b inputStringBytes: an input string longer than stringBytes is read, and may be tested for
+4e273823a3e6971b stringBytes: an input member name of exactly the limit is read
 4e51a2833b7ee7ed asInteger: an integer literal
 50bd3b56fcd57de9 find: maxDepth 3 reaches a.sub (depth 3)
 50bd3b56fcd57de9 find: pre-order, includes the starting object, outer before inner, document order
@@ -264,6 +271,8 @@ d9cf48fd8001f9ce coalesce: when every alternative is empty and one was wrong-typ
 d9cf48fd8001f9ce ifExists: carries the unusable mark of the chosen branch
 d9cf48fd8001f9ce let: ref carries the unusable mark of the bound value
 d9cf48fd8001f9ce literal: a string is not an integer even if it looks like one
+e3bf88ec1e6b72d8 stringBytes: a short stringAfterKey result out of a longer input string is emitted
+e3bf88ec1e6b72d8 stringBytes: a trimmed result within the limit is emitted though the input string was longer
 e67090aef12ef30e find: maxDepth 1 visits only the root and the kids array, so only the root is found
 e85c127353396782 outputBytes: multi-byte text counts UTF-8 bytes (key 1 + two 2-byte letters = 5)
 f033872be72cbbe4 asString: a string
@@ -280,9 +289,12 @@ f033872be72cbbe4 trimmed: Unicode White_Space, such as no-break space and em spa
 f4fbba7da8762bec input: over the byte limit is inputTooLarge, even though it is also not JSON
 f4fbba7da8762bec input: over the depth limit is inputTooLarge
 f4fbba7da8762bec input: over the node limit is inputTooLarge
+f4fbba7da8762bec inputStringBytes: a string one byte over inside a parseJSON document is inputTooLarge
+f4fbba7da8762bec inputStringBytes: an input string one byte over is inputTooLarge
 f4fbba7da8762bec parseJSON: a third nested expansion is inputTooLarge
 f4fbba7da8762bec parseJSON: the inner document obeys the depth limit (4 deep with jsonDepth 3)
 f4fbba7da8762bec parseJSON: with parseExpansions 0 no expansion is allowed
 f4fbba7da8762bec parseJSON: with parseExpansions 1 a second expansion is inputTooLarge
-f4fbba7da8762bec stringBytes: an input string one byte over is inputTooLarge
+f4fbba7da8762bec stringBytes: a member name one byte over inside a parseJSON document is inputTooLarge
+f4fbba7da8762bec stringBytes: an input member name one byte over is inputTooLarge
 fc6fe6ad4ae57ba8 list: current is the item being mapped, and a nested list maps a nested item

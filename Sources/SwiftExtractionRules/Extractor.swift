@@ -86,7 +86,7 @@ extension Extractor {
     /// Evaluates the program over a document that is already parsed.
     ///
     /// The value is checked first against the extractor's limits (nesting of ``ExtractionLimits/jsonDepth``, at most
-    /// ``ExtractionLimits/jsonNodes`` values, no string over ``ExtractionLimits/stringBytes`` bytes): a value over one is
+    /// ``ExtractionLimits/jsonNodes`` values, no string value over ``ExtractionLimits/inputStringBytes`` bytes and no member name over ``ExtractionLimits/stringBytes``): a value over one is
     /// ``ExtractionFailure/inputTooLarge``, exactly as the same document given as bytes would be. Everything else is as
     /// in ``run(_:parameters:)-(Data,_)``.
     ///
@@ -146,9 +146,10 @@ extension Extractor {
 /// Whether a parsed value is within the reader's limits, found without recursion.
 enum JSONSize {
     /// `true` if `value` nests at most `jsonDepth` containers deep, holds at most `jsonNodes` values, and has no string
-    /// (value or member name) over `stringBytes` bytes. Counts exactly as `BoundedJSON` does.
+    /// value over `inputStringBytes` bytes (clamped to `inputBytes`) and no member name over `stringBytes` bytes. Counts exactly as `BoundedJSON` does.
     static func fits(_ value: JSONValue, limits: ExtractionLimits) -> Bool {
         let maxDepth = limits.effectiveJSONDepth
+        let maxString = limits.effectiveInputStringBytes
         var nodes = 0
         var stack: [(value: JSONValue, depth: Int)] = [(value, 0)]
         while let (current, depth) = stack.popLast() {
@@ -156,7 +157,7 @@ enum JSONSize {
             guard nodes <= limits.jsonNodes else { return false }
             switch current {
             case .string(let text):
-                guard text.utf8.count <= limits.stringBytes else { return false }
+                guard text.utf8.count <= maxString else { return false }
             case .array(let elements):
                 guard depth < maxDepth else { return false }
                 for element in elements { stack.append((element, depth + 1)) }

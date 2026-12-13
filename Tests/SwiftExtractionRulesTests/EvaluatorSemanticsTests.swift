@@ -84,7 +84,7 @@ struct EvaluatorSemanticsTests {
     @Test("every value and failure case produces exactly its hand-computed result")
     func everyCase() throws {
         let cases = try EvaluatorFixtures.evaluable()
-        #expect(cases.count == 287)
+        #expect(cases.count == 299)
         var checked = 0
         for testCase in cases where EvaluatorFixtures.quarantined[testCase.name] == nil {
             let run = try EvaluatorFixtures.run(testCase)
@@ -107,26 +107,26 @@ struct EvaluatorSemanticsTests {
             }
             checked += 1
         }
-        #expect(checked + EvaluatorFixtures.quarantined.count == 287)
+        #expect(checked + EvaluatorFixtures.quarantined.count == 299)
     }
 
     @Test("the quarantine list is empty or every entry names a real case and carries a reason")
     func quarantineIsExplained() throws {
         let names = Set(try EvaluatorFixtures.evaluable().map(\.name))
-        #expect(EvaluatorFixtures.quarantined.count <= 287)
+        #expect(EvaluatorFixtures.quarantined.count <= 299)
         for (name, reason) in EvaluatorFixtures.quarantined {
             #expect(names.contains(name), "\(name) is not a case")
             #expect(reason.count > 40, "\(name): an unexplained quarantine is a failure")
         }
     }
 
-    @Test("the 31 rejection cases are still refused exactly as their cases say")
+    @Test("the 32 rejection cases are still refused exactly as their cases say")
     func rejectionsStillBehave() throws {
         let cases = try SemanticFixtures.load().filter {
             if case .rejection = $0.expected { return true }
             return false
         }
-        #expect(cases.count == 31)
+        #expect(cases.count == 32)
         for testCase in cases {
             guard case .rejection(let name, let detail) = testCase.expected else { continue }
             let actual = SemanticFixtures.outcome(of: testCase)

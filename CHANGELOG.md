@@ -56,6 +56,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   simulator; skipped where WebKit is absent), including an end-to-end page to record test.
 
 ### Changed
+- **`stringBytes` is split in two** (DECISION 17 of the article; pre-1.0, so a break is cheap). New
+  `ExtractionLimits.inputStringBytes` (default 4 MiB, the page collector's cap for one item) bounds string *values* in an
+  input document or a `parseJSON` document, and the strings `stringAfterKey` and `trimmed` produce (`inputTooLarge`); it is
+  clamped to `inputBytes`. `stringBytes` (default 64 KiB) now bounds program literals, member names in input documents, and
+  every string assembled into the output: one over it is `budgetExceeded`, where the output limits are enforced. A program can
+  search a 4 MiB block and parse it, but cannot emit a 4 MiB string. The strict program reader reads a program with
+  `inputStringBytes` equal to `stringBytes`, so a program is never allowed megabyte strings. A consumer that read pages by
+  raising `stringBytes` to megabytes no longer needs to (and should lower it again); the collector's largest snapshot reads
+  under the default limits. Semantics cases renamed and added (see the article); 299 `value` and `failure` cases.
 - The language types are renamed `ExtractionExpression`, `ExtractionPredicate` and `ExtractionNumber` (they clashed with
   Foundation's `Expression` and `Predicate`). Public names freeze at 1.0.
 - Default fuel 200,000 -> 1,500,000, calibrated by measurement: the reference workload (one `find` over a 500,000-node,

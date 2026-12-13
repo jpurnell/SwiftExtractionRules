@@ -199,7 +199,7 @@ struct HostileEvaluationTests {
     static var scriptLimits: ExtractionLimits {
         var limits = ExtractionLimits.standard
         limits.inputBytes = 24 << 20
-        limits.stringBytes = 8 << 20
+        limits.inputStringBytes = 8 << 20
         return limits
     }
 

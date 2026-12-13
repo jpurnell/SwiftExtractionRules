@@ -368,9 +368,9 @@
     "expected": {"failure":"budgetExceeded"}
   },
   {
-    "name": "stringBytes: an input string of exactly the limit is read",
+    "name": "inputStringBytes: an input string of exactly the limit is read",
     "schema": {"record":{"v":"string"}},
-    "limits": {"stringBytes":5},
+    "limits": {"inputStringBytes":5},
     "program": {
       "languageVersion": 1,
       "parameters": [],
@@ -387,9 +387,9 @@
     "expected": {"value":{"v":"abcde"}}
   },
   {
-    "name": "stringBytes: an input string one byte over is inputTooLarge",
+    "name": "inputStringBytes: an input string one byte over is inputTooLarge",
     "schema": {"record":{"v":"string"}},
-    "limits": {"stringBytes":5},
+    "limits": {"inputStringBytes":5},
     "program": {
       "languageVersion": 1,
       "parameters": [],
@@ -403,6 +403,162 @@
     },
     "parameters": {},
     "input": {"x":"abcdef"},
+    "expected": {"failure":"inputTooLarge"}
+  },
+  {
+    "name": "inputStringBytes: an input string longer than stringBytes is read, and may be tested for",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "limits": {"stringBytes":5},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {"record":{"v":{"optional":{"of":{"asString":{"of":{"first":{"of":{"ifExists":{"of":{"member":{"of":{"input":{}},"name":"x"}},"then":{"literal":"yes"},"else":{"literal":"no"}}}}}}}}}}}
+    },
+    "parameters": {},
+    "input": {"x":"abcdefgh"},
+    "expected": {"value":{"v":"yes"}}
+  },
+  {
+    "name": "stringBytes: an input member name of exactly the limit is read",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "limits": {"stringBytes":5},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {"record":{"v":{"optional":{"of":{"asString":{"of":{"first":{"of":{"ifExists":{"of":{"member":{"of":{"input":{}},"name":"abcde"}},"then":{"literal":"yes"},"else":{"literal":"no"}}}}}}}}}}}
+    },
+    "parameters": {},
+    "input": {"abcde":1},
+    "expected": {"value":{"v":"yes"}}
+  },
+  {
+    "name": "stringBytes: an input member name one byte over is inputTooLarge",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "limits": {"stringBytes":5},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {"record":{"v":{"optional":{"of":{"asString":{"of":{"first":{"of":{"ifExists":{"of":{"member":{"of":{"input":{}},"name":"abcde"}},"then":{"literal":"yes"},"else":{"literal":"no"}}}}}}}}}}}
+    },
+    "parameters": {},
+    "input": {"abcdef":1},
+    "expected": {"failure":"inputTooLarge"}
+  },
+  {
+    "name": "stringBytes: an output string of exactly the limit is emitted",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "limits": {"stringBytes":5},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {"record":{"v":{"optional":{"of":{"asString":{"of":{"first":{"of":{"member":{"of":{"input":{}},"name":"x"}}}}}}}}}}
+    },
+    "parameters": {},
+    "input": {"x":"abcde"},
+    "expected": {"value":{"v":"abcde"}}
+  },
+  {
+    "name": "stringBytes: an output string one byte over is budgetExceeded although the input string was read",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "limits": {"stringBytes":5},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {"record":{"v":{"optional":{"of":{"asString":{"of":{"first":{"of":{"member":{"of":{"input":{}},"name":"x"}}}}}}}}}}
+    },
+    "parameters": {},
+    "input": {"x":"abcdef"},
+    "expected": {"failure":"budgetExceeded"}
+  },
+  {
+    "name": "stringBytes: a stringAfterKey result over the limit is found, and emitting it is budgetExceeded",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "limits": {"stringBytes":5},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {"record":{"v":{"optional":{"of":{"asString":{"of":{"first":{"of":{"stringAfterKey":{"in":{"member":{"of":{"input":{}},"name":"t"}},"key":"k"}}}}}}}}}}
+    },
+    "parameters": {},
+    "input": {"t":"{\"k\":\"abcdefgh\"}"},
+    "expected": {"failure":"budgetExceeded"}
+  },
+  {
+    "name": "stringBytes: a short stringAfterKey result out of a longer input string is emitted",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "limits": {"stringBytes":5},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {"record":{"v":{"optional":{"of":{"asString":{"of":{"first":{"of":{"stringAfterKey":{"in":{"member":{"of":{"input":{}},"name":"t"}},"key":"k"}}}}}}}}}}
+    },
+    "parameters": {},
+    "input": {"t":"{\"k\":\"abc\"}"},
+    "expected": {"value":{"v":"abc"}}
+  },
+  {
+    "name": "stringBytes: a trimmed result over the limit is budgetExceeded",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "limits": {"stringBytes":5},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {"record":{"v":{"optional":{"of":{"asString":{"of":{"first":{"of":{"trimmed":{"of":{"member":{"of":{"input":{}},"name":"s"}}}}}}}}}}}}
+    },
+    "parameters": {},
+    "input": {"s":"abcdefgh "},
+    "expected": {"failure":"budgetExceeded"}
+  },
+  {
+    "name": "stringBytes: a trimmed result within the limit is emitted though the input string was longer",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "limits": {"stringBytes":5},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {"record":{"v":{"optional":{"of":{"asString":{"of":{"first":{"of":{"trimmed":{"of":{"member":{"of":{"input":{}},"name":"s"}}}}}}}}}}}}
+    },
+    "parameters": {},
+    "input": {"s":"   abc      "},
+    "expected": {"value":{"v":"abc"}}
+  },
+  {
+    "name": "inputStringBytes: a string of exactly the limit inside a parseJSON document is read",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "limits": {"inputStringBytes":5},
+    "program": {
+      "languageVersion": 1,
+      "parameters": ["p"],
+      "output": {"record":{"v":{"optional":{"of":{"asString":{"of":{"first":{"of":{"member":{"of":{"parseJSON":{"of":{"param":"p"}}},"name":"a"}}}}}}}}}}
+    },
+    "parameters": {"p":"{\"a\":\"abcde\"}"},
+    "input": {},
+    "expected": {"value":{"v":"abcde"}}
+  },
+  {
+    "name": "inputStringBytes: a string one byte over inside a parseJSON document is inputTooLarge",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "limits": {"inputStringBytes":5},
+    "program": {
+      "languageVersion": 1,
+      "parameters": ["p"],
+      "output": {"record":{"v":{"optional":{"of":{"asString":{"of":{"first":{"of":{"member":{"of":{"parseJSON":{"of":{"param":"p"}}},"name":"a"}}}}}}}}}}
+    },
+    "parameters": {"p":"{\"a\":\"abcdef\"}"},
+    "input": {},
+    "expected": {"failure":"inputTooLarge"}
+  },
+  {
+    "name": "stringBytes: a member name one byte over inside a parseJSON document is inputTooLarge",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "limits": {"stringBytes":5},
+    "program": {
+      "languageVersion": 1,
+      "parameters": ["p"],
+      "output": {"record":{"v":{"optional":{"of":{"asString":{"of":{"first":{"of":{"member":{"of":{"parseJSON":{"of":{"param":"p"}}},"name":"a"}}}}}}}}}}
+    },
+    "parameters": {"p":"{\"abcdef\":\"x\"}"},
+    "input": {},
     "expected": {"failure":"inputTooLarge"}
   }
 ]}

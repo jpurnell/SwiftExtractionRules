@@ -8,8 +8,8 @@ more than a stated amount of time or memory, whatever the rules say.
 vocabulary, the language as types (`Program`, `ExtractionExpression`, `ExtractionPredicate`, `ExtractionNumber`, `Schema`),
 strict decoding (bytes or `Decodable`), the static type checker, the validator and the **evaluator** (`Extractor`:
 `run(_:parameters:)` over bytes or a parsed value, golden cases run at acceptance), the specification of every operator
-(`WritingExtractionRules` in the DocC catalogue) and its executable form (`Tests/.../Fixtures/Semantics`, 318 hand-computed
-cases, all 287 value and failure cases passing). The default fuel is calibrated (1,500,000). **Recipes (Phase 4):** the two
+(`WritingExtractionRules` in the DocC catalogue) and its executable form (`Tests/.../Fixtures/Semantics`, 331 hand-computed
+cases, all 299 value and failure cases passing). The default fuel is calibrated (1,500,000). Strings have two limits: `inputStringBytes` (4 MiB, so the default limits read any page snapshot) for input values, and `stringBytes` (64 KiB) for program literals, member names and every string a rule emits. **Recipes (Phase 4):** the two
 actions with side effects stay fixed code and rules only parameterise them. `PageRecipe` and `DOMRead` say what a fixed
 collector reads from a loaded page (`PageCollector.script`, a JavaScript string for WebKit consumers, tested in WebKit on macOS and
 the iOS simulator); `FetchRecipe` is a path template, query and headers whose URL is built on a host the consumer pins in code

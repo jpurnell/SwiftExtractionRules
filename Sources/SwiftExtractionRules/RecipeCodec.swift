@@ -28,6 +28,7 @@ enum RecipeCodec {
         reading.jsonDepth = maximumDepth
         reading.jsonNodes = maximumNodes
         reading.stringBytes = maximumStringBytes
+        reading.inputStringBytes = maximumStringBytes
         do {
             return try BoundedJSON.read(data, limits: reading, duplicates: .reject)
         } catch {

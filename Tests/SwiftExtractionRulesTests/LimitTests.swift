@@ -73,10 +73,11 @@ struct LimitTests {
         #expect(attempt("[7]", limits: ExtractionLimits.withNodes(1)) == .failure(.inputTooLarge))
     }
 
-    @Test("string limit: a string of exactly stringBytes bytes passes, one more is refused, counted after unescaping")
+    @Test("string limit: a string value of exactly inputStringBytes bytes passes, one more is refused, counted after unescaping; names use stringBytes")
     func stringLimit() {
         var limits = ExtractionLimits()
         limits.stringBytes = 6
+        limits.inputStringBytes = 6
         #expect(throws: Never.self) { try attempt(#""abcdef""#, limits: limits).get() }
         #expect(attempt(#""abcdefg""#, limits: limits) == .failure(.inputTooLarge))
         // Decoded length, not source length: 6 escapes of one byte each.

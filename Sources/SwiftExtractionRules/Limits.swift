@@ -39,8 +39,28 @@ public struct ExtractionLimits: Sendable, Equatable {
     public var outputRecords = 1_000
     /// The most bytes of output.
     public var outputBytes = 1 << 20
-    /// The most bytes in any one string (decoded, in UTF-8), including member names.
+    /// The most bytes in any one string that a program writes or assembles (decoded, in UTF-8): a string literal or a
+    /// name in a program, a member name in an input document, and every string that is put into the output (a string
+    /// longer than this reaching an output field, list element or the root is ``ExtractionFailure/budgetExceeded``).
+    /// 64 KiB by default.
+    ///
+    /// This is deliberately much smaller than ``inputStringBytes``: a program can search a megabyte-sized string and
+    /// parse a document out of it, but it cannot copy that string into its output. The two limits are independent;
+    /// raising one never raises the other.
     public var stringBytes = 64 << 10
+    /// The most bytes in one string *value* of an input document (decoded, in UTF-8), 4 MiB by default, which is what
+    /// the page collector can emit for one item (see ``PageCollector``).
+    ///
+    /// It bounds the string values the reader accepts in an input document, in a document produced by `parseJSON`, and
+    /// in a value passed to ``Extractor/run(_:parameters:)-(JSONValue,_)``; and the longest string an operator may produce as an
+    /// intermediate value (the result of `stringAfterKey` or `trimmed`), which is ``ExtractionFailure/inputTooLarge``
+    /// when over. It does not bound member names (that is ``stringBytes``), program literals, or output strings.
+    ///
+    /// It is independent of ``stringBytes`` and **never exceeds ``inputBytes``**: a larger value is clamped to
+    /// `inputBytes` (and a negative one to 0), because a string cannot be longer than the document that holds it. The
+    /// strict program reader reads a program with this limit set equal to ``stringBytes``, so a program is never
+    /// allowed megabyte strings whatever this is set to.
+    public var inputStringBytes = 4 << 20
 
     /// The defaults.
     public static let standard = ExtractionLimits()
@@ -52,6 +72,11 @@ public struct ExtractionLimits: Sendable, Equatable {
     /// comparing or releasing it recurses, so a consumer's mistake (a huge `jsonDepth`) must not be able to cause stack
     /// exhaustion. Any configured depth above this is clamped to it.
     static let jsonDepthCeiling = 512
+
+    /// ``inputStringBytes`` after clamping to `0...inputBytes`.
+    var effectiveInputStringBytes: Int {
+        min(max(inputStringBytes, 0), max(inputBytes, 0))
+    }
 
     /// ``jsonDepth`` after clamping to `0...jsonDepthCeiling`.
     var effectiveJSONDepth: Int {

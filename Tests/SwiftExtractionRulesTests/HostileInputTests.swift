@@ -71,7 +71,7 @@ struct HostileInputTests {
     func hugeString() {
         let text = "\"" + String(repeating: "a", count: (8 << 20) - 2) + "\""
         var raised = ExtractionLimits()
-        raised.stringBytes = 8 << 20
+        raised.inputStringBytes = 8 << 20
         let (result, seconds) = timed { attempt(text, limits: raised) }
         guard case .success(.string(let string)) = result else { Issue.record("expected a string"); return }
         #expect(string.utf8.count == (8 << 20) - 2)
@@ -85,7 +85,7 @@ struct HostileInputTests {
     func manyEscapes() {
         let text = "\"" + String(repeating: "\\n", count: 512 << 10) + "\""
         var raised = ExtractionLimits()
-        raised.stringBytes = 1 << 20
+        raised.inputStringBytes = 1 << 20
         let (result, seconds) = timed { attempt(text, limits: raised) }
         guard case .success(.string(let string)) = result else { Issue.record("expected a string"); return }
         #expect(string.utf8.count == 512 << 10)

@@ -74,11 +74,9 @@ struct Snapshot: Equatable {
 }
 
 /// Reads snapshot text with the package's own bounded reader (so every test also proves the snapshot is strict JSON that
-/// the reader accepts), under limits that admit the snapshot's own bounds.
+/// the reader accepts), under the default limits: the collector's own bounds fit them, with no consumer tuning.
 func readSnapshot(_ text: String) throws -> Snapshot {
-    var limits = ExtractionLimits.standard
-    limits.stringBytes = 4 << 20
-    let value = try BoundedJSON.read(Data(text.utf8), limits: limits)
+    let value = try BoundedJSON.read(Data(text.utf8), limits: .standard)
     guard case .object(let members) = value else { throw PageHarness.HarnessError.notAString }
     func strings(_ name: String) -> [String] {
         guard case .array(let items)? = value.member(named: name) else { return [] }

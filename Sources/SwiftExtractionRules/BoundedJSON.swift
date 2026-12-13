@@ -23,7 +23,8 @@ public enum DuplicatePolicy: Sendable, Equatable {
 /// ``ExtractionFailure/inputTooLarge``: the byte length (checked before any byte is read), the nesting depth
 /// (``ExtractionLimits/jsonDepth``, clamped to 512), the number of values (``ExtractionLimits/jsonNodes``, counting
 /// every value including containers; member names are not counted), the length of one string or member name in
-/// decoded UTF-8 bytes (``ExtractionLimits/stringBytes``), and the length of one number literal
+/// decoded UTF-8 bytes (a string value by ``ExtractionLimits/inputStringBytes``, a member name by
+/// ``ExtractionLimits/stringBytes``), and the length of one number literal
 /// (``JSONNumber/maximumTextLength``). The proposal's failure vocabulary has no separate depth or node case, so these
 /// all map to `inputTooLarge`; a document that is not JSON at all is ``ExtractionFailure/inputMalformed``.
 ///
@@ -49,7 +50,8 @@ public enum BoundedJSON {
             bytes: [UInt8](data),
             maxDepth: limits.effectiveJSONDepth,
             maxNodes: limits.jsonNodes,
-            maxString: limits.stringBytes,
+            maxString: limits.effectiveInputStringBytes,
+            maxName: limits.stringBytes,
             duplicates: duplicates
         )
         return try reader.readDocument()
@@ -68,6 +70,7 @@ private struct Reader {
     let maxDepth: Int
     let maxNodes: Int
     let maxString: Int
+    let maxName: Int
     let duplicates: DuplicatePolicy
     var position = 0
     var nodes = 0
@@ -82,11 +85,12 @@ private struct Reader {
     /// The raw UTF-8 of the member name last read, kept only when duplicates are rejected.
     var lastNameBytes: [UInt8] = []
 
-    init(bytes: [UInt8], maxDepth: Int, maxNodes: Int, maxString: Int, duplicates: DuplicatePolicy) {
+    init(bytes: [UInt8], maxDepth: Int, maxNodes: Int, maxString: Int, maxName: Int, duplicates: DuplicatePolicy) {
         self.bytes = bytes
         self.maxDepth = maxDepth
         self.maxNodes = maxNodes
         self.maxString = maxString
+        self.maxName = maxName
         self.duplicates = duplicates
     }
 
@@ -190,7 +194,7 @@ private struct Reader {
             seenKeys.append([])
             return nil
         case Self.quote:
-            return .string(try readString())
+            return .string(try readString(limit: maxString))
         case UInt8(ascii: "t"):
             try expectLiteral("true")
             return .bool(true)
@@ -231,7 +235,7 @@ private struct Reader {
     /// Reads `"name"` then `:`, leaving `position` at the member's value.
     mutating func readMemberName() throws(ExtractionFailure) -> (name: String, key: [UInt8]) {
         guard position < bytes.count, bytes[position] == Self.quote else { throw .inputMalformed }
-        let name = try readString()
+        let name = try readString(limit: maxName)
         let key = lastNameBytes
         skipWhitespace()
         guard position < bytes.count, bytes[position] == Self.colon else { throw .inputMalformed }
@@ -281,8 +285,8 @@ private struct Reader {
 
     // MARK: Strings
 
-    /// Reads a string starting at the opening quote. Validates UTF-8 and escapes; output is bounded by `maxString`.
-    mutating func readString() throws(ExtractionFailure) -> String {
+    /// Reads a string starting at the opening quote. Validates UTF-8 and escapes; output is bounded by `limit`.
+    mutating func readString(limit: Int) throws(ExtractionFailure) -> String {
         position += 1   // opening quote
         var output: [UInt8] = []
         var runStart = position
@@ -307,9 +311,9 @@ private struct Reader {
             } else {
                 try validateMultibyte()
             }
-            guard output.count + (position - runStart) <= maxString else { throw .inputTooLarge }
+            guard output.count + (position - runStart) <= limit else { throw .inputTooLarge }
         }
-        guard output.count <= maxString else { throw .inputTooLarge }
+        guard output.count <= limit else { throw .inputTooLarge }
         if duplicates == .reject { lastNameBytes = output }
         return String(decoding: output, as: UTF8.self)
     }

@@ -15,7 +15,7 @@ Three things in the repository are meant to be read together:
 - the validator, ``Extractor``, which enforces the *static* half (syntax, scope, types, limits) and exists today;
 - `Tests/SwiftExtractionRulesTests/Fixtures/Semantics/`, the *executable* specification: more than 300 cases, each a
   program, an input and an expected result written by hand from this article. The evaluator satisfies every one of
-  the 287 value and failure cases (Phase 2b); a case it failed would be either an evaluator bug or a defect in this
+  the 299 value and failure cases (Phase 2b, extended by DECISION 17); a case it failed would be either an evaluator bug or a defect in this
   article, to be settled here first.
 
 Everything numeric below (fuel costs, limits) is **provisional**: the consumer calibrates it on real inputs, then it is
@@ -559,10 +559,11 @@ at the first overflow and no partial output is returned: `FAIL budgetExceeded`.
 - ``ExtractionLimits/outputBytes``: counts, over every value in the output, the UTF-8 bytes of each string and URL, **8** for
   each integer, **1** for each boolean, and the UTF-8 bytes of each record field name. Lists add nothing of their own.
   `{"v":"abcd"}` is 1 + 4 = 5. A value that would take the total past the limit is `budgetExceeded`.
-- ``ExtractionLimits/stringBytes``: a bound on every string the evaluation can meet. An **input** string longer than it is refused
-  by the reader (`inputTooLarge`, for the input and for any `parseJSON` text); a **program** literal longer than it is
-  refused by the validator (``ExtractionRejection/tooLarge``). Since every output string is a whole input string, a program
-  literal or a trimmed copy of one, no output string can exceed it, so it is not checked again at the output.
+- ``ExtractionLimits/stringBytes``: the longest string that may be **assembled into the output**. A string longer than it
+  reaching an output field, a list element or the root is `budgetExceeded`, checked in the same place as the two limits above
+  (as the value is built), however long the intermediate string it came from was allowed to be. It also bounds a program
+  literal and every member name (see DECISION 17 below). The *input* string cap is a different limit,
+  ``ExtractionLimits/inputStringBytes``.
 
 Why the output is bounded at all: a rule that builds a list from every node of a hostile document could otherwise return
 a megabyte per call to a consumer expecting a handful of items.
@@ -574,6 +575,35 @@ Static (program) limits, all tested at exactly the limit and one past it: ``Extr
 those), plus the node itself if it iterates. An operand that is iterated (`of`, `in`, `over`) is outside the body: `elements`
 of `elements` is nesting 1, a `find` inside a `list`'s `element` is nesting 2. Nesting is the multiplier on cost, which is why it
 is bounded separately from size.
+
+### String limits
+
+**DECISION 17: two string limits, not one.** A real page snapshot carries input strings of megabytes (the collector allows
+4 MiB for one item), yet a rule must not be able to copy a megabyte into its output or write a megabyte literal. One limit
+cannot say both, and a consumer that raised it to read pages would also have loosened the literal and output caps, leaving
+only ``ExtractionLimits/outputBytes``. So `stringBytes` is split:
+
+| Where a string is | Bounded by | Default | Over it |
+|---|---|---|---|
+| a string *value* in an input document, or in a document `parseJSON` produced | ``ExtractionLimits/inputStringBytes`` | 4 MiB | `FAIL inputTooLarge` |
+| a string an operator produces on the way (the result of `stringAfterKey` or `trimmed`) | ``ExtractionLimits/inputStringBytes`` | 4 MiB | `FAIL inputTooLarge` |
+| a *member name* in an input document or a `parseJSON` document | ``ExtractionLimits/stringBytes`` | 64 KiB | `FAIL inputTooLarge` |
+| a string literal, a member name or any string in a *program* | ``ExtractionLimits/stringBytes`` | 64 KiB | ``ExtractionRejection/tooLarge`` |
+| a string assembled into the *output* (a field, a list element, the root, a URL) | ``ExtractionLimits/stringBytes`` | 64 KiB | `FAIL budgetExceeded` |
+
+So a program can search a 4 MiB block and parse a document out of it, but cannot emit a 4 MiB string: a result of
+`stringAfterKey` of 100 KiB is a legitimate intermediate value (a `parseJSON` of it works), and `required` of it into the
+output is `budgetExceeded` under the defaults. The two limits are **independent**; raising one never raises the other. The
+reader clamps ``ExtractionLimits/inputStringBytes`` to ``ExtractionLimits/inputBytes`` (a string cannot be longer than the
+document that holds it), and a negative value to 0; a clamped value behaves exactly as if the consumer had written the
+clamped number.
+
+The strict program reader (`Program(parsing:limits:)`) reads a *program* with `inputStringBytes` set equal to `stringBytes`
+(never below the 256 bytes it keeps for operator names), so a program is never allowed megabyte strings whatever the consumer
+set for pages. Recipes are read the same way, with their own 8,192-byte string bound. Alternatives considered: *one limit with
+a megabyte default* (a rule could then write and emit megabyte strings, and the output cap would be `outputBytes` alone);
+*bounding output strings by `outputBytes` only* (a single string could use the whole of it); *a flag on the reader* (a
+consumer would have to know which of two modes it was in).
 
 ## The grammar
 
@@ -1024,9 +1054,10 @@ whole page reads `has("truncated")`.
 string and 8 MiB for the snapshot, each counted in UTF-8 bytes of the JSON text that carries the item. An item is whole or
 absent: one over 4 MiB is dropped (and `truncated` is set), and the item that would take the snapshot past 8 MiB is dropped
 and nothing after it is read. Because the collector never returns a partial string, the snapshot is always strict JSON that
-``BoundedJSON`` reads. **The consumer must set the reader's limits to match:** the default ``ExtractionLimits/stringBytes`` is
-64 KiB, far below the 4 MiB one item can reach, and ``ExtractionLimits/inputBytes`` is 8 MiB, which is the snapshot's own
-ceiling.
+``BoundedJSON`` reads. **The default limits read any snapshot the collector can emit, with no tuning:** the default
+``ExtractionLimits/inputStringBytes`` is 4 MiB, the collector's cap for one item, and ``ExtractionLimits/inputBytes`` is 8 MiB,
+the snapshot's own ceiling (DECISION 17). A rule still cannot *emit* such a string: output strings are bounded by
+``ExtractionLimits/stringBytes`` (64 KiB), so a rule that wants part of a large item searches it and emits the part.
 
 ### The page recipe
 

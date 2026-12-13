@@ -57,7 +57,7 @@ struct EvaluatorBehaviourTests {
             #expect(first.fuelUsed == again.fuelUsed && first.fuelUsed == third.fuelUsed, "\(testCase.name): fuel")
             compared += 1
         }
-        #expect(compared == 287)
+        #expect(compared == 299)
     }
 
     static var digestFile: URL {
@@ -79,7 +79,7 @@ struct EvaluatorBehaviourTests {
         }
         let recorded = try String(contentsOf: Self.digestFile, encoding: .utf8)
         #expect(actual == recorded, "the outcome of some case changed: compare with Fixtures/Determinism/semantics.digest")
-        #expect(lines.count == 287)
+        #expect(lines.count == 299)
     }
 
     // MARK: Fuel
@@ -270,6 +270,7 @@ struct EvaluatorBehaviourTests {
         #expect(throws: ExtractionFailure.wrongType(label: "v")) { try extractor(nodeLimits).run(four) }
         var stringLimits = ExtractionLimits.standard
         stringLimits.stringBytes = 3
+        stringLimits.inputStringBytes = 3
         #expect(throws: ExtractionFailure.inputTooLarge) { try extractor(stringLimits).run(.string("abcd")) }
         #expect(try extractor(stringLimits).run(.string("abc")) == .record(["v": .string("abc")]))
         let wideName = JSONValue.object([JSONValue.Member(name: "abcd", value: .null)])

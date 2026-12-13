@@ -106,7 +106,13 @@ struct Evaluator {
         }
     }
 
+    /// Counts a scalar into the output. A string (or URL) longer than ``ExtractionLimits/stringBytes`` is refused here,
+    /// the one place every output string passes, however long the intermediate string it came from was allowed to be.
     private mutating func countScalar(_ value: ExtractedValue) throws(ExtractionFailure) {
+        switch value {
+        case .string, .url: guard Self.scalarBytes(value) <= limits.stringBytes else { throw .budgetExceeded }
+        case .integer, .boolean, .record, .list: break
+        }
         try addOutputBytes(Self.scalarBytes(value))
     }
 
@@ -507,6 +513,12 @@ struct Evaluator {
         return Seq(items: items)
     }
 
+    /// A string an operator produced on the way to the output may be as long as an input string may be
+    /// (``ExtractionLimits/inputStringBytes``), and no longer: it is `inputTooLarge`, as the same string in an input would be.
+    private func checkIntermediate(_ text: String) throws(ExtractionFailure) {
+        guard text.utf8.count <= limits.effectiveInputStringBytes else { throw .inputTooLarge }
+    }
+
     private mutating func stringAfterKey(_ source: Seq, key: String) throws(ExtractionFailure) -> Seq {
         let keyBytes = Array(key.utf8)
         var items: [Datum] = []
@@ -515,6 +527,7 @@ struct Evaluator {
             guard case .json(.string(let text), let generation) = item else { continue }
             try charge((text.utf8.count + 63) / 64)
             if let found = KeyScanner.stringAfterKey(in: text, key: keyBytes) {
+                try checkIntermediate(found)
                 items.append(.json(.string(found), generation: generation))
             }
         }
@@ -527,7 +540,9 @@ struct Evaluator {
             try charge(1)
             guard case .json(.string(let text), let generation) = item else { continue }
             try charge(Self.scanSurcharge(text.utf8.count))
-            items.append(.json(.string(Self.trim(text)), generation: generation))
+            let result = Self.trim(text)
+            try checkIntermediate(result)
+            items.append(.json(.string(result), generation: generation))
         }
         return Seq(items: items)
     }

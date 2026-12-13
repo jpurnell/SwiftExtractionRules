@@ -228,6 +228,19 @@
     "expected": {"rejection":"tooLarge"}
   },
   {
+    "name": "limits: a literal over stringBytes is tooLarge even when inputStringBytes is large",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "limits": {"stringBytes":5,"inputStringBytes":1048576},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {"record":{"v":{"optional":{"of":{"asString":{"of":{"first":{"of":{"literal":"abcdef"}}}}}}}}}
+    },
+    "parameters": {},
+    "input": {},
+    "expected": {"rejection":"tooLarge"}
+  },
+  {
     "name": "limits: oneOf may list 64 values",
     "schema": {"record":{"v":{"list":"string"}}},
     "program": {

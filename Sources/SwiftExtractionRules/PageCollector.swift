@@ -66,9 +66,10 @@ import Foundation
 /// absent. Text that is not well formed (a lone UTF-16 surrogate) has the offending unit replaced by U+FFFD, so the
 /// snapshot is always strict RFC 8259 JSON that ``BoundedJSON`` accepts.
 ///
-/// **Set the reader's limits to match.** The default ``ExtractionLimits/stringBytes`` is 64 KiB, far below the 4 MiB
-/// one item may reach, and the default ``ExtractionLimits/inputBytes`` is 8 MiB, which is the snapshot's own ceiling. A
-/// consumer that reads pages sets `stringBytes` to the largest item it needs, from measurement.
+/// **The default limits read any snapshot, with no tuning.** The default ``ExtractionLimits/inputStringBytes`` is 4 MiB,
+/// the cap for one item, and the default ``ExtractionLimits/inputBytes`` is 8 MiB, the snapshot's own ceiling. A rule
+/// still cannot emit such a string: output strings are bounded by ``ExtractionLimits/stringBytes`` (64 KiB), so a rule
+/// searches a large item and emits a part of it.
 public enum PageCollector {
     /// The name of the one argument the script reads: its value is the recipe's JSON text.
     public static let argumentName = "recipe"

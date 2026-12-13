@@ -17,7 +17,7 @@ enum ProgramCodec {
     static let maximumDepth = ExtractionLimits.jsonDepthCeiling / 2
     /// The longest array of operands decoding will build (alternatives, predicates, `oneOf` values, parameters).
     static let maximumOperands = 4_096
-    /// The reader's string bound is at least this, whatever `stringBytes` is, so that operator names always fit.
+    /// The reader's string bound (for values and names) is at least this, whatever `stringBytes` is, so that operator names always fit.
     static let minimumReadableString = 256
     /// The longest an operator name is when echoed in ``ExtractionRejection/unknownOperation(_:)``.
     static let maximumNameLength = 64
@@ -32,6 +32,9 @@ enum ProgramCodec {
         // Operator and field names are strings too, so the reader's bound is never below the longest of them; the
         // validator holds every string a program *contains* to `stringBytes` exactly.
         reading.stringBytes = max(limits.stringBytes, minimumReadableString)
+        // A program is never allowed megabyte strings: its string values are bounded by `stringBytes` too, whatever
+        // `inputStringBytes` the consumer set for reading pages.
+        reading.inputStringBytes = reading.stringBytes
         let value: JSONValue
         do {
             value = try BoundedJSON.read(data, limits: reading, duplicates: .reject)

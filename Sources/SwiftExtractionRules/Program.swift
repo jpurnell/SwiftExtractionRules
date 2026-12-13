@@ -47,9 +47,9 @@ public struct Program: Sendable, Equatable {
     /// Reads a program from its JSON bytes, strictly.
     ///
     /// The bytes are read with ``DuplicatePolicy/reject`` and the limits derived from `limits`: at most
-    /// ``ExtractionLimits/programBytes`` bytes, a depth of `2 * programDepth + 4`, `8 * programNodes + 64` JSON values, and strings of at most the larger of
-    /// ``ExtractionLimits/stringBytes`` and 256 bytes (the validator then holds every string the program contains to
-    /// `stringBytes` exactly).
+    /// ``ExtractionLimits/programBytes`` bytes, a depth of `2 * programDepth + 4`, `8 * programNodes + 64` JSON values, and strings (values and member names alike) of at most the larger of
+    /// ``ExtractionLimits/stringBytes`` and 256 bytes, whatever ``ExtractionLimits/inputStringBytes`` is (the validator then
+    /// holds every string the program contains to `stringBytes` exactly).
     ///
     /// - Throws: ``ExtractionRejection/tooLarge`` if the bytes exceed those limits (a document too deep for the reader
     ///   is reported here too; the validator reports ``ExtractionRejection/tooDeep`` for a program the reader accepted);
