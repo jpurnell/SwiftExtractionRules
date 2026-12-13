@@ -65,7 +65,7 @@ extension FetchRecipe {
         let text = scheme + "://" + host + path + (target.query.isEmpty ? "" : "?" + query)
         guard let url = URL(string: text) else { throw .urlNotOnPinnedHost }
         guard url.scheme?.lowercased() == scheme.lowercased(),
-              url.host(percentEncoded: false)?.lowercased() == host.lowercased(),
+              Self.isOnPinnedHost(url, host: host),
               url.user(percentEncoded: true) == nil, url.password(percentEncoded: true) == nil,
               url.port == nil, url.fragment(percentEncoded: true) == nil,
               url.path(percentEncoded: true) == path,
@@ -74,12 +74,20 @@ extension FetchRecipe {
         return url
     }
 
+    /// Whether `url` is on exactly the pinned `host` (without regard to ASCII case). A pinned host that holds a percent
+    /// sign is never a plain host name and is refused outright: a URL reader may decode it into the very name it was
+    /// checked against, or leave it alone, and either way the consumer did not pin what the URL would reach.
+    private static func isOnPinnedHost(_ url: URL, host: String) -> Bool {
+        guard !host.utf8.contains(UInt8(ascii: "%")) else { return false }
+        return url.host(percentEncoded: false)?.lowercased() == host.lowercased()
+    }
+
     /// The path with every value encoded, checking each segment as it is closed.
     private static func expandedPath(_ pieces: [Template.Piece], parameters: [String: String]) throws(ExtractionRejection) -> String {
         var path = ""
         var segment = ""
         var responsible: String?
-        func closes(final: Bool) throws(ExtractionRejection) {
+        func closes() throws(ExtractionRejection) {
             // A segment holding a value must not be empty, ".", or "..". An empty segment with no value is the template's
             // own trailing slash, which the validator allowed.
             if let name = responsible, segment.isEmpty || segment == "." || segment == ".." { throw .unsafeParameterValue(name) }
@@ -92,7 +100,7 @@ extension FetchRecipe {
             case .literal(let text):
                 for character in text {
                     if character == "/" {
-                        try closes(final: false)
+                        try closes()
                         path += "/"
                     } else {
                         segment.append(character)
@@ -103,7 +111,7 @@ extension FetchRecipe {
                 responsible = responsible ?? name
             }
         }
-        try closes(final: true)
+        try closes()
         return path
     }
 

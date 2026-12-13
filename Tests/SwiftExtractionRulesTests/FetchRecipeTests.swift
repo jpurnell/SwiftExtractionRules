@@ -109,7 +109,8 @@ struct FetchURLTests {
     func hostEqualityAsserted() {
         let recipe = fetchRecipe(path: "/x")
         #expect(built(recipe, [:], host: "api.example.test") != .failure(.urlNotOnPinnedHost))
-        for host in ["evil.test@api.example.test", "api.example.test@evil.test", "api.example.test:8080", "api.example.test/x", "a.test?x", "a.test#x", "", " ", "a b.test"] {
+        for host in ["evil.test@api.example.test", "api.example.test@evil.test", "api.example.test:8080", "api.example.test/x", "a.test?x", "a.test#x", "", " ", "a b.test",
+                     "api%2Eexample.test", "api%65xample.test", "api.example.test%20", "api.example.test%00"] {
             #expect(built(recipe, [:], host: host) == .failure(.urlNotOnPinnedHost), "\(host.debugDescription)")
         }
         // The host comparison is exact apart from ASCII case, which a host does not distinguish.
