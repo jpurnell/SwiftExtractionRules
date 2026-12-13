@@ -985,6 +985,112 @@ Expected results, by hand (these are cases in the executable specification):
 | the address is `http://...` | `FAIL wrongType("address")` |
 | versions with no `w`/`h` | the first version, `width` 0, `height` 0 |
 
+## Reading a page and calling an endpoint
+
+A program never touches a page or a network. Those are the two actions with side effects, and they are **fixed code in the
+consumer**; the rules supply only *parameters* to them, and the package makes those parameters unable to run code, reach
+another host or exceed a bound. Both actions end the same way: **the input to every program is one JSON value**, the
+*snapshot* (for a page) or the response body (for an endpoint). That uniformity is what keeps the language small.
+
+### The snapshot
+
+The fixed collector (``PageCollector``) reads a loaded page and returns this JSON, as a string:
+
+```json
+{
+  "path": "/p/abc/",
+  "blocks":  ["{\"id\":\"x1\", ...}", "{\"items\": [...]}"],
+  "scripts": ["window.config = {...};"],
+  "dom":     {"caption": " First line\nSecond line\n", "video": "https://cdn.example.test/v.mp4", "missing": null},
+  "truncated": true
+}
+```
+
+| Member | Type | Meaning |
+|---|---|---|
+| `path` | string | the page's `location.pathname`. |
+| `blocks` | array of strings | the text content of every element matched by the recipe's `jsonBlocks` selectors, grouped by selector in the recipe's order, in document order within a selector. Each string is JSON text, for `parseJSON`. |
+| `scripts` | array of strings | the raw text content of every element matched by the `scriptTexts` selectors, in the same order, for `stringAfterKey`. |
+| `dom` | object | one member per read, named as the read is: a string, or `null` when there is no element, no such attribute or the value was dropped by a cap. The first match of the read's selector is the one read. |
+| `truncated` | `true` | present **only when a cap was hit**, and then always `true`; otherwise the member is absent. |
+
+A program reads it with the ordinary operators: `member(input, "path")` and `startsWith` to branch on the page,
+`parseJSON(elements(member(input, "blocks")))` then `find` to search the blocks, `stringAfterKey(elements(member(input,
+"scripts")), "key")` for JSON assigned in script text, and `member(member(input, "dom"), "caption")` with `trimmed` for a
+DOM read. The worked program above is written against exactly this shape. A rule that needs to know whether it saw the
+whole page reads `has("truncated")`.
+
+**The caps** are the collector's, fixed in its script and not settable by rules: 256 matches per selector, 4 MiB per
+string and 8 MiB for the snapshot, each counted in UTF-8 bytes of the JSON text that carries the item. An item is whole or
+absent: one over 4 MiB is dropped (and `truncated` is set), and the item that would take the snapshot past 8 MiB is dropped
+and nothing after it is read. Because the collector never returns a partial string, the snapshot is always strict JSON that
+``BoundedJSON`` reads. **The consumer must set the reader's limits to match:** the default ``ExtractionLimits/stringBytes`` is
+64 KiB, far below the 4 MiB one item can reach, and ``ExtractionLimits/inputBytes`` is 8 MiB, which is the snapshot's own
+ceiling.
+
+### The page recipe
+
+A ``PageRecipe`` says what the collector should read; it is the only part of reading a page a rule supplies:
+
+```json
+{
+  "jsonBlocks":  ["script[type=\"application/json\"]"],
+  "scriptTexts": ["script#boot"],
+  "reads": [
+    {"name": "caption", "selector": ".Caption", "read": "textWithLineBreaks", "excluding": [".User", ".Comments"]},
+    {"name": "video",   "selector": "video",    "read": "src",                "excluding": []}
+  ]
+}
+```
+
+A read is `text`, `textWithLineBreaks` (each `<br>` becomes a line feed) or one of four attributes, `src`, `href`,
+`content`, `value`. Nothing else can be read: there is no markup, no other attribute and no computed style. For the text
+reads, `excluding` lists descendants to remove first, and **they are removed from a clone of the element, never from the
+live page**. The trim is the program's job (`trimmed`), not the collector's. Attribute reads cannot carry exclusions.
+
+### The fetch recipe
+
+A ``FetchRecipe`` is a request a rule asks the consumer's fixed code to make:
+
+```json
+{
+  "path": "/api/v1/items/{code}/",
+  "query": [{"name": "lang", "value": "en"}, {"name": "id", "value": "{code}"}],
+  "headers": [{"name": "Accept", "value": "application/json"}]
+}
+```
+
+`{param}` placeholders are allowed in the path and in query *values*, never in query names or headers. They name the
+program's declared parameters, and a value reaches the URL only after percent-encoding.
+
+### What rules can and cannot do
+
+| A rule can | A rule cannot |
+|---|---|
+| choose which elements of the page are read, by a selector in a small documented language | run a selector the validator has not accepted (no `:has(`, `:is(`, `:where(`, no comma lists, at most 8 combinators, 128 characters) |
+| choose the text or one of four attributes to read, and what to exclude from a clone | read markup or any other attribute, change the page, navigate, or make the page run anything |
+| choose a path template and query on the host the consumer pinned | name a host, a scheme, userinfo or a port; add a path segment, a query or a fragment through a value; use `..` or `.` segments |
+| send headers the consumer allow-listed | send `Cookie`, `Authorization`, `Host`, `Proxy-Authorization`, `Set-Cookie`, `Content-Length`, `Transfer-Encoding`, or any `Proxy-` or `Sec-` header, **even if the consumer lists it**; send a value with a control character or non-ASCII text |
+| pass any value a program computes, as a placeholder | alter the bounds: every cap, count and length is in the consumer's code and the collector's script |
+
+### The consumer owns the host
+
+**DECISION 16: the host and scheme are in the consumer's code, never in the rules.** A rule set that could name a host
+would turn a stolen signing key into a way to send the user's session to anywhere. So ``FetchRecipe/url(scheme:host:parameters:)``
+takes the pinned scheme and host as arguments, builds the URL on them, and asserts before returning that the result's scheme and
+host are exactly the pinned ones and that it carries no userinfo, port or fragment. Cookies come from the session the app already holds, and no
+header a rule writes can replace them. Alternatives considered: *a host allow-list in the rules* (the rules would still choose among
+hosts, and the list is one more thing to sign wrongly); *validating the template only* (a parameter value is the usual way past a
+template check, so the value is encoded and the result is checked).
+
+### Where the checks run
+
+``RecipeValidator`` is what a consumer calls from the validation hook of its rules store, so a rule set with a bad recipe never
+replaces a good one. The collector and the URL builder check again on use (``PageCollector/arguments(for:)`` validates the recipe,
+and ``FetchRecipe/url(scheme:host:parameters:)`` validates the path and query), and the collector's script treats every selector as
+hostile even so: a selector over 128 characters is never given to the browser's selector engine, and a selector the browser rejects is an
+empty result. The recipe's text reaches the script as **one JSON string argument that the script parses**, never as source.
+
 ## The executable specification
 
 `Tests/SwiftExtractionRulesTests/Fixtures/Semantics/*.json` holds cases in this format; the worked program is `catalogue.program`.
@@ -1036,3 +1142,11 @@ appears in some case, that this article's worked program is the fixture's, and t
 - ``Extractor``
 - ``GoldenCase``
 - ``ExtractionLimits``
+
+### Reading a page and calling an endpoint
+
+- ``PageRecipe``
+- ``DOMRead``
+- ``FetchRecipe``
+- ``RecipeValidator``
+- ``PageCollector``

@@ -14,6 +14,11 @@ the limits it obeys, the failure vocabulary, the vocabulary of the language as t
 <doc:WritingExtractionRules> is the specification, and `Tests/SwiftExtractionRulesTests/Fixtures/Semantics/` is that
 specification as executable cases, every one of which the evaluator satisfies.
 
+Rules also parameterise the two actions with side effects, reading a loaded page and calling an endpoint, which stay fixed
+code in the consumer: a ``PageRecipe`` for the page, a ``FetchRecipe`` for the endpoint, checked by ``RecipeValidator``, and a
+fixed collector script, ``PageCollector``. Everything a program reads is then one JSON value, the snapshot of a page or the
+body of a response. The host a request goes to is pinned in the consumer's code and is never in the rules.
+
 Every limit, fuel included, is chosen by the consumer and never by rules.
 
 ## Topics
@@ -36,6 +41,14 @@ Every limit, fuel included, is chosen by the consumer and never by rules.
 - ``Schema``
 - ``GoldenCase``
 - ``ExtractedValue``
+
+### Reading a page and calling an endpoint
+
+- ``PageRecipe``
+- ``DOMRead``
+- ``FetchRecipe``
+- ``RecipeValidator``
+- ``PageCollector``
 
 ### Reading JSON
 

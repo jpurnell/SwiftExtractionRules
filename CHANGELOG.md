@@ -33,6 +33,28 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   outcome (`Fixtures/Determinism/semantics.digest`), failures free of input text, seeded property tests over random programs
   grown from the typing rules, memory, and the `Decodable` route differences.
 
+- Phase 4, the recipes (the privileged boundary between rules and the consumer's fixed code): `PageRecipe` and `DOMRead`
+  (selectors for JSON blocks and script texts, and named reads of `text`, `textWithLineBreaks` or one of `src`, `href`,
+  `content`, `value`, with exclusions); `FetchRecipe` (a path template, ordered query items and headers) with
+  `url(scheme:host:parameters:)` (RFC 3986 percent-encoding of every value, dot segments and empty segments refused, the
+  result asserted to be on the pinned scheme and host with no userinfo, port or fragment) and `headerFields(allowed:)`
+  (never `Cookie`, `Authorization`, `Host`, `Proxy-Authorization`, `Set-Cookie`, `Content-Length`, `Transfer-Encoding` or a
+  `Proxy-` or `Sec-` name, even if the consumer lists it; printable-ASCII values only); strict decoding of both
+  (`init(parsing:limits:)` refuses a repeated member; `Codable`; canonical `encoded()`); `RecipeValidator`, with a documented
+  selector language checked in one bounded pass (no `:has(`, `:is(`, `:where(`, no commas, at most 8 combinators, an allow-list
+  of pseudo-classes); and `PageCollector`: the fixed collector script as a Swift string and `arguments(for:)`, which hands the
+  recipe to the script as one JSON string. The script caps matches (256), strings (4 MiB) and the snapshot (8 MiB), never
+  returns a cut string, clones before excluding, and runs nothing from the page.
+- `ExtractionRejection` gains `malformedRecipe`, `disallowedRead`, `disallowedName`, `duplicateName`, `tooManyEntries`,
+  `disallowedPath`, `disallowedQuery`, `disallowedHeaderValue`, `undeclaredPlaceholder`, `unsafeParameterValue` and
+  `urlNotOnPinnedHost`.
+- `WritingExtractionRules`: "Reading a page and calling an endpoint" (the snapshot shape, the recipes, what rules can and
+  cannot do, DECISION 16: the consumer owns the host).
+- Tests: known-answer percent-encoding, a seeded property test of the built URL (host, scheme, no userinfo or fragment, the
+  template's segment count), every validator rule with an accept and a reject, every limit at the limit and one past,
+  strict-decoding and round-trip tests, and WebKit tests of the collector on invented pages (run on macOS and the iOS
+  simulator; skipped where WebKit is absent), including an end-to-end page to record test.
+
 ### Changed
 - The language types are renamed `ExtractionExpression`, `ExtractionPredicate` and `ExtractionNumber` (they clashed with
   Foundation's `Expression` and `Predicate`). Public names freeze at 1.0.
