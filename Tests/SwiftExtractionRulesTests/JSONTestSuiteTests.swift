@@ -21,22 +21,13 @@ struct JSONTestSuiteTests {
         #expect(Self.refused.count == 188)
     }
 
-    /// The one `y_` file this package deliberately does not accept: its single number literal is 82 characters, and
-    /// the number-text cap is 64 (a requirement of this package, stated in the design). The cap is not configurable.
-    /// The file is valid RFC 8259, so the refusal is a documented policy exception and is pinned here as
-    /// `inputTooLarge`, not `inputMalformed`: the reader recognises it as a number and refuses only the length.
-    static let refusedByNumberCap: Set<String> = ["y_number_double_close_to_zero.json"]
-
-    @Test("Every y_ file is accepted, except the one over the number-text cap")
+    @Test("Every y_ file is accepted")
     func yFilesParse() throws {
         for name in Self.accepted {
             let data = try Data(contentsOf: jsonTestSuiteDirectory.appendingPathComponent(name))
-            let result = attempt(data)
-            if Self.refusedByNumberCap.contains(name) {
-                #expect(result == .failure(.inputTooLarge), "\(name)")
-            } else if case .failure(let failure) = result {
-                Issue.record("\(name) must be accepted but failed with \(failure)")
-            }
+            var failedWith: ExtractionFailure?
+            if case .failure(let failure) = attempt(data) { failedWith = failure }
+            #expect(failedWith == nil, "\(name) must be accepted")
         }
     }
 

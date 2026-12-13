@@ -89,18 +89,18 @@ struct LimitTests {
         #expect(throws: Never.self) { try attempt(#"{"abcdef":1}"#, limits: limits).get() }
     }
 
-    @Test("number text cap: 64 characters pass, 65 are refused")
+    @Test("number text cap: 128 characters pass, 129 are refused")
     func numberTextCap() {
-        let at = String(repeating: "1", count: 64)
-        let over = String(repeating: "1", count: 65)
+        let at = String(repeating: "1", count: 128)
+        let over = String(repeating: "1", count: 129)
         #expect(attempt(at) == .success(.number(JSONNumber(validated: at))))
         #expect(attempt(over) == .failure(.inputTooLarge))
         #expect(attempt("[" + over + "]") == .failure(.inputTooLarge))
         #expect(JSONNumber(text: at)?.text == at)
         #expect(JSONNumber(text: over) == nil)
         // The cap counts the sign, fraction and exponent too.
-        let mixed = "-" + String(repeating: "1", count: 30) + "." + String(repeating: "2", count: 29) + "e+" + "10"
-        #expect(mixed.count == 65)
+        let mixed = "-" + String(repeating: "1", count: 60) + "." + String(repeating: "2", count: 63) + "e+" + "10"
+        #expect(mixed.count == 129)
         #expect(attempt(mixed) == .failure(.inputTooLarge))
         #expect(throws: Never.self) { try attempt(String(mixed.dropFirst())).get() }
     }

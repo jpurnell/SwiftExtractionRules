@@ -47,7 +47,7 @@ public enum JSONValue: Sendable, Equatable {
 /// number. The text is at most ``maximumTextLength`` characters, so a number cannot be used to smuggle in a huge value.
 public struct JSONNumber: Sendable, Equatable {
     /// The longest literal accepted, in characters.
-    public static let maximumTextLength = 64
+    public static let maximumTextLength = 128
 
     /// The literal text, exactly as written.
     public let text: String
