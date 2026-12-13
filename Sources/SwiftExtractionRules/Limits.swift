@@ -9,7 +9,7 @@
 /// that has measured its inputs should set its own.
 public struct ExtractionLimits: Sendable, Equatable {
     /// The most bytes of program text `Program(parsing:limits:)` reads. The delivery layer bounds the payload first
-    /// (256 KiB for SwiftSignedRules); this is the same bound applied again at the point a program is read.
+    /// (typically 256 KiB); this is the same bound applied again at the point a program is read.
     public var programBytes = 256 << 10
     /// The most times one document may be parsed out of a string inside a document that was itself parsed out of a
     /// string, by `parseJSON`. The input is generation 0; each `parseJSON` makes generation one more.
