@@ -4,11 +4,13 @@ A bounded, closed extraction language: rules are **data** that a small interpret
 fixed-shape record or a named failure. It cannot run code, cannot contact a host the app did not pin, and cannot use
 more than a stated amount of time or memory, whatever the rules say.
 
-**Status: pre-release, Phase 2a.** Built: the bounded JSON reader (`BoundedJSON`), `ExtractionLimits`, the failure
-vocabulary, the language as types (`Program`, `ExtractionExpression`, `ExtractionPredicate`, `ExtractionNumber`, `Schema`), strict decoding (bytes or
-`Decodable`), the static type checker and the validator (`Extractor`), the specification of every operator
-(`WritingExtractionRules` in the DocC catalogue) and its executable form (`Tests/.../Fixtures/Semantics`, more than 300
-hand-computed cases). Not built yet: the evaluator (`Extractor.run`) and running golden cases, which are Phase 2b. The design is `project/plans/proposals/ExtractionRules.md`
+**Status: pre-release, Phase 2b.** Built: the bounded JSON reader (`BoundedJSON`), `ExtractionLimits`, the failure
+vocabulary, the language as types (`Program`, `ExtractionExpression`, `ExtractionPredicate`, `ExtractionNumber`, `Schema`),
+strict decoding (bytes or `Decodable`), the static type checker, the validator and the **evaluator** (`Extractor`:
+`run(_:parameters:)` over bytes or a parsed value, golden cases run at acceptance), the specification of every operator
+(`WritingExtractionRules` in the DocC catalogue) and its executable form (`Tests/.../Fixtures/Semantics`, 318 hand-computed
+cases, all 287 value and failure cases passing). The default fuel is calibrated (1,500,000). Not built yet: the page and fetch
+recipes, and the integration with the delivery package (later phases). The design is `project/plans/proposals/ExtractionRules.md`
 in the private companion repository, `SwiftExtractionRules-project`.
 
 ## Requirements

@@ -14,12 +14,12 @@ Three things in the repository are meant to be read together:
 - this article, the prose specification;
 - the validator, ``Extractor``, which enforces the *static* half (syntax, scope, types, limits) and exists today;
 - `Tests/SwiftExtractionRulesTests/Fixtures/Semantics/`, the *executable* specification: more than 300 cases, each a
-  program, an input and an expected result written by hand from this article. The evaluator (Phase 2b) is not finished
-  until it satisfies every one, and a case it fails is either an evaluator bug or a defect in this article, to be
-  settled here first.
+  program, an input and an expected result written by hand from this article. The evaluator satisfies every one of
+  the 287 value and failure cases (Phase 2b); a case it failed would be either an evaluator bug or a defect in this
+  article, to be settled here first.
 
 Everything numeric below (fuel costs, limits) is **provisional**: the consumer calibrates it on real inputs, then it is
-frozen with the language version.
+frozen with the language version. The default fuel was calibrated in Phase 2b (see "Calibrating the fuel").
 
 > Note: the language's types are named ``ExtractionExpression``, ``ExtractionPredicate`` and ``ExtractionNumber`` because
 > Foundation declares an `Expression` and a `Predicate` of its own. Throughout this article the shorter words "expression",
@@ -495,11 +495,38 @@ output. A program that succeeds with fuel `F` succeeds with any larger fuel and 
 | `stringAfterKey` | 1 per 64 bytes of the scanned text, rounded up | the scan is linear in the text |
 | `parseJSON` | 1 per 16 bytes parsed, rounded up | parsing allocates, so it is dearer per byte than scanning |
 | `ifExists`, `coalesce`, `let`, `ref`, `signal`, `required`, `optional`, `record`: no item charge | node only | they consume no sequence themselves |
+| a lookup of a member in an object of `m` members (`member`, and every predicate that names a member) | `m / 64` more, rounded down | a lookup is a scan, and one object can be looked up many times (DECISION 15) |
+| a string compared (`equals`, `oneOf`), prefix-tested (`startsWith`), or trimmed, of `n` bytes (the shorter, for a comparison) | `n / 1024` more, rounded down | the work is proportional to the string (DECISION 15) |
+| a string searched (`contains`) or checked as a URL (`asURL`) of `n` bytes | `n / 256` more, rounded down | both do more work per byte than a comparison (DECISION 15) |
+
+**DECISION 15: large operands pay for their size.** The charges above are per item, which is exact for small items and
+would let one item carry unbounded work: a 500,000-member object can be searched for a member for the price of one step, or
+a 64 KiB string scanned. So an operation on an operand larger than a threshold pays the extra rows of the table, **charged
+before the work**. Every operand below the thresholds (objects of fewer than 64 members, strings of fewer than 256 bytes) costs
+exactly what the per-item rows say, so every case in the executable specification is unaffected. The thresholds were set from
+measurement (below). Alternative rejected: *indexing every object* (a dictionary per object doubles the memory of the tree to make
+a rare operation cheap).
 
 Untaken branches, unreached alternatives and `any`/`all` operands after the one that decides cost **nothing**. The predicate
 of `find` and `filter` is evaluated, and charged, only for objects.
 Worked: `record(v: required("v", asString(first(member(input,"a")))))` on `{"a":"x"}` costs 6 nodes (record, required, asString,
 first, member, input) + 3 items (member, first, asString) = **9**.
+
+### Calibrating the fuel
+
+The default ``ExtractionLimits/fuel`` is **1,500,000**, chosen from measurement so that two things hold together.
+
+*A realistic maximal workload fits with room.* The reference program searches the whole document once with `find` (an
+entry by `id` with one of three shapes), keeps the fullest with `maxBy`, maps 3,000 more items filtered to 1,000 records
+with 600-byte titles and a URL each, and builds an output of about 0.65 MB. Its cost is 1,863 fuel on a document of
+1,000 nodes, 92,123 on 50,000 nodes and **819,408 on 500,000 nodes** (8.36 MB, the largest the other defaults admit): 55% of
+the default. The earlier default of 200,000 could not even visit every node of such a document once.
+
+*The worst case at the ceiling is bounded in time.* Time per unit of fuel is about 30 to 40 ns for ordinary work in a release
+build (and about 450 to 500 ns in a debug build), and the dearest single unit measured is a substring search or URL check of a
+64 KiB string, about 0.5 to 0.65 microseconds. Running that until the fuel is gone (nested, so the strings are searched again
+and again) took **0.89 s in a release build** at 1,500,000. A debug build is about fifty times slower on byte loops (one tenth of
+the fuel took 1.3 s). Fuel stays the consumer's to set: a consumer that has measured its own inputs should set its own.
 
 ### Evaluation order and which failure wins
 
@@ -982,10 +1009,10 @@ Expected results, by hand (these are cases in the executable specification):
               | {"rejection": "outputDoesNotMatchSchema", "path": "items[].url"} } ] }
 ```
 
-Every expected value was derived by hand from this article. Phase 2a checks that each file is well formed, that the validator
+Every expected value was derived by hand from this article. The tests check that each file is well formed, that the validator
 accepts every program (or rejects it exactly as the case says), that every operator, every failure and every rejection
-appears in some case, and that this article's worked program is the fixture's. Phase 2b adds the evaluator and the
-requirement that it satisfy every `value` and `failure`.
+appears in some case, that this article's worked program is the fixture's, and that the evaluator produces every `value` and
+`failure` exactly, with the exact fuel where a case states it.
 
 ## Topics
 

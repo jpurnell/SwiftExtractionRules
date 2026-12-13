@@ -24,3 +24,22 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   complete worked program; and its executable form, 318 hand-computed cases in `Tests/.../Fixtures/Semantics`.
 - Tests: the JSONTestSuite `y_` and `n_` files (MIT, vendored with its licence), exact-boundary, hostile-input,
   seeded property, performance and memory tests.
+- Phase 2b, the evaluator: `Extractor.run(_:parameters:)` over bytes or a parsed `JSONValue` (checked against the depth, node
+  and string limits first); pure, deterministic, iterative `find`, fuel charged before the work it pays for, output limits
+  enforced as values are built. `Extractor.init` now runs the consumer's golden cases and throws
+  `ExtractionRejection.goldenCaseFailed(name:)` for the first that does not produce its expected value or failure. All 287
+  `value` and `failure` cases of the executable specification pass, with exact fuel.
+- Tests: hostile documents and programs, fuel exactness and monotonicity, determinism with a golden digest of every case's
+  outcome (`Fixtures/Determinism/semantics.digest`), failures free of input text, seeded property tests over random programs
+  grown from the typing rules, memory, and the `Decodable` route differences.
+
+### Changed
+- The language types are renamed `ExtractionExpression`, `ExtractionPredicate` and `ExtractionNumber` (they clashed with
+  Foundation's `Expression` and `Predicate`). Public names freeze at 1.0.
+- Default fuel 200,000 -> 1,500,000, calibrated by measurement: the reference workload (one `find` over a 500,000-node,
+  8.36 MB document, 3,000 mapped items, a 1,000-record output) costs 819,408; 1,863 at 1,000 nodes and 92,123 at 50,000.
+  Time is 28 to 40 ns per unit (release) and about 450 to 500 ns (debug); the dearest unit (a 64 KiB substring search or URL
+  check) is about 0.6 microseconds, so running the default fuel out takes 0.89 s in a release build.
+- Large operands pay for their size (DECISION 15 of the article): a member lookup in an object of `m` members costs `m / 64`
+  more, a string comparison, prefix test or trim `n / 1024` more, a substring search or URL check `n / 256` more. Operands
+  under the thresholds cost exactly what the per-item table says.

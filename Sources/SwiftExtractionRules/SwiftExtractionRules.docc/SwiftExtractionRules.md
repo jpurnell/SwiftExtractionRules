@@ -9,9 +9,10 @@ cannot contact a host the app did not pin, and cannot use more than the consumer
 
 What exists so far is the foundation everything else rests on, and the language itself: a strict, bounded JSON reader,
 the limits it obeys, the failure vocabulary, the vocabulary of the language as types (``Program``, ``ExtractionExpression``,
-``ExtractionPredicate``, ``ExtractionNumber``), the static semantics, and the validator, ``Extractor``. The evaluator is not built yet;
-<doc:WritingExtractionRules> is its specification, and `Tests/SwiftExtractionRulesTests/Fixtures/Semantics/` is that
-specification as executable cases.
+``ExtractionPredicate``, ``ExtractionNumber``), the static semantics, the validator and the evaluator, ``Extractor``
+(`run` evaluates a document; creating one runs the consumer's golden cases).
+<doc:WritingExtractionRules> is the specification, and `Tests/SwiftExtractionRulesTests/Fixtures/Semantics/` is that
+specification as executable cases, every one of which the evaluator satisfies.
 
 Every limit, fuel included, is chosen by the consumer and never by rules.
 
