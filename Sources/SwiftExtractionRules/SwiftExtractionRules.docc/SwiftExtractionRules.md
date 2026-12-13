@@ -46,6 +46,7 @@ Every limit, fuel included, is chosen by the consumer and never by rules.
 
 - ``PageRecipe``
 - ``DOMRead``
+- ``ReadyCondition``
 - ``FetchRecipe``
 - ``RecipeValidator``
 - ``PageCollector``

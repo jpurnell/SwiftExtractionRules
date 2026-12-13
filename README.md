@@ -14,7 +14,10 @@ actions with side effects stay fixed code and rules only parameterise them. `Pag
 collector reads from a loaded page (`PageCollector.script`, a JavaScript string for WebKit consumers, tested in WebKit on macOS and
 the iOS simulator); `FetchRecipe` is a path template, query and headers whose URL is built on a host the consumer pins in code
 (`url(scheme:host:parameters:)`, percent-encoded values, host asserted) with headers checked against an allow-list that can never
-include a credential; `RecipeValidator` is the one validator for both. Not built yet: the integration with the delivery package
+include a credential; `RecipeValidator` is the one validator for both. **Phase 3b (additive, unreleased):** an optional readiness
+condition on `PageRecipe` (`ReadyCondition`: a selector and an optional plain substring with `{name}` placeholders), so that a
+polling web view reader gets `null` from the collector until a late-hydrating page is ready, with the placeholders filled from
+`PageCollector.arguments(for:parameters:)`; and two property reads, `videoWidth` and `videoHeight`. Not built yet: the integration with the delivery package
 (a later phase). The design is `project/plans/proposals/ExtractionRules.md` in the private companion repository,
 `SwiftExtractionRules-project`.
 

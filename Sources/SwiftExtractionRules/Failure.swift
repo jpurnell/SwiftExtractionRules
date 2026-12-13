@@ -64,6 +64,10 @@ public enum ExtractionRejection: Error, Sendable, Equatable {
     /// A DOM read the fixed collector does not perform: a read kind that is not on the allow-list (the associated value
     /// is what was written, cut to 64 characters), or, as the read's name, an attribute read that carries exclusions.
     case disallowedRead(String)
+    /// A readiness condition's `contains` template that is not acceptable: empty, over 128 characters, not printable ASCII,
+    /// with a malformed or an over-numerous (more than 4) placeholder. The associated value is the location
+    /// (`ready.contains`), never the text.
+    case disallowedReady(String)
     /// A name that is not a letter followed by up to 31 letters, digits or underscores. The associated value says where
     /// (`reads[2].name`), never what the name was.
     case disallowedName(String)

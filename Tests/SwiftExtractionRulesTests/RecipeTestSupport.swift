@@ -2,8 +2,13 @@ import Foundation
 @testable import SwiftExtractionRules
 
 /// A page recipe from parts; every list defaults to empty.
-func pageRecipe(blocks: [String] = [], scripts: [String] = [], reads: [DOMRead] = []) -> PageRecipe {
-    PageRecipe(jsonBlocks: blocks, scriptTexts: scripts, reads: reads)
+func pageRecipe(blocks: [String] = [], scripts: [String] = [], reads: [DOMRead] = [], ready: ReadyCondition? = nil) -> PageRecipe {
+    PageRecipe(jsonBlocks: blocks, scriptTexts: scripts, reads: reads, ready: ready)
+}
+
+/// A readiness condition from parts.
+func readyCondition(_ selector: String = "p", contains: String? = nil) -> ReadyCondition {
+    ReadyCondition(selector: selector, contains: contains)
 }
 
 /// A DOM read with a plain text read and no exclusions unless given.

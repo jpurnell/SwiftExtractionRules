@@ -42,14 +42,24 @@ enum RecipeCodec {
     // MARK: JSON to recipes
 
     static func page(from value: JSONValue) throws(ExtractionRejection) -> PageRecipe {
-        let fields = try members(of: value, named: ["jsonBlocks", "scriptTexts", "reads"])
+        let fields = try members(of: value, named: ["jsonBlocks", "scriptTexts", "reads"], optional: ["ready"])
         var reads: [DOMRead] = []
         for item in try array(fields["reads"]) { reads.append(try read(from: item)) }
+        var ready: ReadyCondition?
+        if let item = fields["ready"] { ready = try self.ready(from: item) }
         return PageRecipe(
             jsonBlocks: try strings(fields["jsonBlocks"]),
             scriptTexts: try strings(fields["scriptTexts"]),
-            reads: reads
+            reads: reads,
+            ready: ready
         )
+    }
+
+    static func ready(from value: JSONValue) throws(ExtractionRejection) -> ReadyCondition {
+        let fields = try members(of: value, named: ["selector"], optional: ["contains"])
+        var contains: String?
+        if let item = fields["contains"] { contains = try string(item) }
+        return ReadyCondition(selector: try string(fields["selector"]), contains: contains)
     }
 
     static func read(from value: JSONValue) throws(ExtractionRejection) -> DOMRead {
@@ -74,13 +84,22 @@ enum RecipeCodec {
         return FetchRecipe.Field(name: try string(fields["name"]), value: try string(fields["value"]))
     }
 
-    private static func members(of value: JSONValue, named names: Set<String>) throws(ExtractionRejection) -> [String: JSONValue] {
-        guard case .object(let members) = value, members.count == names.count else { throw .malformedRecipe }
+    /// The members of an object that has every one of `names`, may have any of `optional`, and nothing else; a repeated
+    /// member is refused.
+    private static func members(
+        of value: JSONValue,
+        named names: Set<String>,
+        optional: Set<String> = []
+    ) throws(ExtractionRejection) -> [String: JSONValue] {
+        guard case .object(let members) = value, members.count >= names.count, members.count <= names.count + optional.count else {
+            throw .malformedRecipe
+        }
         var result: [String: JSONValue] = [:]
         for member in members {
-            guard names.contains(member.name), result[member.name] == nil else { throw .malformedRecipe }
+            guard names.contains(member.name) || optional.contains(member.name), result[member.name] == nil else { throw .malformedRecipe }
             result[member.name] = member.value
         }
+        guard names.allSatisfy({ result[$0] != nil }) else { throw .malformedRecipe }
         return result
     }
 
@@ -103,11 +122,21 @@ enum RecipeCodec {
     // MARK: Recipes to JSON (members in UTF-8 byte order of their names)
 
     static func json(_ recipe: PageRecipe) -> JSONValue {
-        .object([
+        var members: [JSONValue.Member] = [
             .init(name: "jsonBlocks", value: .array(recipe.jsonBlocks.map { .string($0) })),
             .init(name: "reads", value: .array(recipe.reads.map { json($0) })),
-            .init(name: "scriptTexts", value: .array(recipe.scriptTexts.map { .string($0) })),
-        ])
+        ]
+        // "ready" sorts after "reads" and before "scriptTexts" in UTF-8 byte order.
+        if let ready = recipe.ready { members.append(.init(name: "ready", value: json(ready))) }
+        members.append(.init(name: "scriptTexts", value: .array(recipe.scriptTexts.map { .string($0) })))
+        return .object(members)
+    }
+
+    static func json(_ ready: ReadyCondition) -> JSONValue {
+        var members: [JSONValue.Member] = []
+        if let contains = ready.contains { members.append(.init(name: "contains", value: .string(contains))) }
+        members.append(.init(name: "selector", value: .string(ready.selector)))
+        return .object(members)
     }
 
     static func json(_ read: DOMRead) -> JSONValue {

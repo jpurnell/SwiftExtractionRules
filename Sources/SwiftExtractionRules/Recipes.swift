@@ -9,9 +9,10 @@ import Foundation
 public struct DOMRead: Sendable, Equatable {
     /// What a read takes from the element.
     ///
-    /// The set is closed: ``text`` and ``textWithLineBreaks`` read the element's text, and the four attributes on the
-    /// allow-list read only that attribute. There is no way to ask for markup (`innerHTML`), for an event handler or
-    /// for any other attribute, so a rule cannot read what the consumer's collector was not built to return.
+    /// The set is closed: ``text`` and ``textWithLineBreaks`` read the element's text, the four attributes on the
+    /// allow-list read only that attribute, and ``videoWidth`` and ``videoHeight`` read one DOM **property** of a video
+    /// element. There is no way to ask for markup (`innerHTML`), for an event handler or for any other attribute or
+    /// property, so a rule cannot read what the consumer's collector was not built to return.
     public enum Kind: String, Sendable, Equatable, CaseIterable {
         /// The element's text content.
         case text
@@ -26,12 +27,27 @@ public struct DOMRead: Sendable, Equatable {
         case content
         /// The `value` attribute.
         case value
+        /// The element's `videoWidth` **property** (the width of the loaded media, in pixels), as decimal text such as
+        /// `"720"`. It is `"0"` for a `video` element whose media has not loaded, `null` when no element matches or the
+        /// element is not a video. It is never the attribute of that name. A program reads the number with `parseJSON`
+        /// and then `asInteger`.
+        case videoWidth
+        /// The element's `videoHeight` **property**, with the same rules as ``videoWidth``.
+        case videoHeight
 
-        /// Whether this kind reads an attribute rather than text.
+        /// Whether this kind reads an attribute rather than text or a property.
         public var isAttribute: Bool {
             switch self {
-            case .text, .textWithLineBreaks: false
+            case .text, .textWithLineBreaks, .videoWidth, .videoHeight: false
             case .src, .href, .content, .value: true
+            }
+        }
+
+        /// Whether this kind reads a DOM property (``videoWidth`` and ``videoHeight``) rather than text or an attribute.
+        public var isProperty: Bool {
+            switch self {
+            case .videoWidth, .videoHeight: true
+            case .text, .textWithLineBreaks, .src, .href, .content, .value: false
             }
         }
     }
@@ -42,7 +58,8 @@ public struct DOMRead: Sendable, Equatable {
     public var selector: String
     /// What to read from the element.
     public var read: Kind
-    /// Selectors of descendants to remove, from a clone, before the text is read. Only text reads may have any.
+    /// Selectors of descendants to remove, from a clone, before the text is read. Only text reads may have any: an
+    /// attribute read or a property read must have none.
     public var excluding: [String]
 
     /// Creates a read. Nothing is checked here: see ``RecipeValidator``.
@@ -51,6 +68,33 @@ public struct DOMRead: Sendable, Equatable {
         self.selector = selector
         self.read = read
         self.excluding = excluding
+    }
+}
+
+/// When a loaded page is ready to be read: the **readiness condition** of a ``PageRecipe``.
+///
+/// A page that fills itself in after it has loaded (late hydration) is read too early by a collector that always answers.
+/// A recipe may therefore say what must be on the page first, and a reader that polls (runs ``PageCollector/script`` again
+/// until it returns something) then waits for it. The condition is data, checked by ``RecipeValidator``.
+///
+/// - The collector returns JavaScript `null`, not a snapshot, unless at least one element matched by ``selector`` exists
+///   (at most the first 256 matches are examined) and, if ``contains`` is present, the text content of at least one of
+///   those elements includes it.
+/// - The test is a plain, case-sensitive substring test: no regular expression, no wildcard, no normalisation.
+/// - ``contains`` is a template. Each `{name}` is replaced, by plain string replacement and in one pass, with the value of
+///   the parameter `name` that the consumer gave to ``PageCollector/arguments(for:parameters:)``. A placeholder with no
+///   value, and any parameter value over 256 characters, mean the page is not ready.
+public struct ReadyCondition: Sendable, Equatable {
+    /// The CSS selector of the elements to look for. It obeys the same rules as every other selector in a recipe.
+    public var selector: String
+    /// The text one of the elements must contain, as a template of 1 to 128 printable ASCII characters with at most 4
+    /// `{name}` placeholders; `nil` means that the existence of a matching element is enough.
+    public var contains: String?
+
+    /// Creates a condition. Nothing is checked here: see ``RecipeValidator``.
+    public init(selector: String, contains: String? = nil) {
+        self.selector = selector
+        self.contains = contains
     }
 }
 
@@ -69,7 +113,7 @@ public struct DOMRead: Sendable, Equatable {
 /// `Decoder` (which cannot see a repeated member: see ``Program`` for the same caveat). Both refuse an unknown, missing
 /// or mistyped member with ``ExtractionRejection/malformedRecipe``. Decoding checks the shape only; whether the
 /// selectors, names and counts are acceptable is ``RecipeValidator/validate(_:)``, which a consumer calls from the
-/// validation hook of its rules store, and which ``PageCollector/arguments(for:)`` calls again before a recipe is used.
+/// validation hook of its rules store, and which ``PageCollector/arguments(for:parameters:)`` calls again before a recipe is used.
 public struct PageRecipe: Sendable, Equatable {
     /// Selectors of elements whose text content is JSON text. Each matched element contributes one string to the
     /// snapshot's `blocks`, selector by selector, in document order within a selector.
@@ -79,12 +123,15 @@ public struct PageRecipe: Sendable, Equatable {
     public var scriptTexts: [String]
     /// The named reads, whose values fill the snapshot's `dom` object.
     public var reads: [DOMRead]
+    /// What must be on the page before the collector answers, or `nil` to always answer. See ``ReadyCondition``.
+    public var ready: ReadyCondition?
 
     /// Creates a recipe. Nothing is checked here: see ``RecipeValidator``.
-    public init(jsonBlocks: [String] = [], scriptTexts: [String] = [], reads: [DOMRead] = []) {
+    public init(jsonBlocks: [String] = [], scriptTexts: [String] = [], reads: [DOMRead] = [], ready: ReadyCondition? = nil) {
         self.jsonBlocks = jsonBlocks
         self.scriptTexts = scriptTexts
         self.reads = reads
+        self.ready = ready
     }
 
     /// Reads a recipe from its JSON bytes, strictly.
@@ -163,6 +210,18 @@ extension DOMRead: Codable {
     }
 
     /// Encodes the read as the JSON ``PageRecipe/encoded()`` writes (member order is the encoder's).
+    public func encode(to encoder: any Encoder) throws {
+        try RecipeCodec.json(self).encode(to: encoder)
+    }
+}
+
+extension ReadyCondition: Codable {
+    /// Decodes a condition through a `Decoder`, strictly. Throws an ``ExtractionRejection`` for an invalid one.
+    public init(from decoder: any Decoder) throws {
+        self = try RecipeCodec.ready(from: try JSONValue(from: decoder))
+    }
+
+    /// Encodes the condition as the JSON ``PageRecipe/encoded()`` writes (member order is the encoder's).
     public func encode(to encoder: any Encoder) throws {
         try RecipeCodec.json(self).encode(to: encoder)
     }

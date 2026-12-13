@@ -31,8 +31,36 @@ import Foundation
 ///   invalid is an empty result and never an exception that escapes.
 /// - Removes a read's exclusions from a **clone** of the element, never from the live page, and turns each `<br>` in
 ///   the clone into a line feed for `textWithLineBreaks`.
-/// - Reads only the allow-listed attributes (`src`, `href`, `content`, `value`) and only the two text reads.
+/// - Reads only the allow-listed attributes (`src`, `href`, `content`, `value`), the two text reads and the two
+///   video size properties (`videoWidth`, `videoHeight`), whichever the argument asks for.
 /// - Caps what it returns (see below) and says so.
+///
+/// ## Readiness: `null` means not ready
+///
+/// A web view reader typically runs the script again, on the page that is already loaded, until it returns something
+/// other than `null` or a time limit passes. That is how a page that fills itself in late (late hydration) is read: the
+/// recipe's ``PageRecipe/ready`` condition makes the script return JavaScript **`null`**, not a snapshot, until the page
+/// is ready. A recipe without a condition always returns a snapshot, as it always did.
+///
+/// The condition is tested **first**, before any selector of the recipe is run and before any cap or clone work, so a
+/// page that is not ready costs one selector query and at most 256 substring tests. It is ready when at least one element
+/// matched by ``ReadyCondition/selector`` exists (the first 256 matches are examined) and, if ``ReadyCondition/contains``
+/// is present, the text content of at least one of them includes it: a plain, case-sensitive substring test with no
+/// regular expression. `{name}` placeholders in `contains` are replaced, by plain string replacement in one pass, from the
+/// `parameters` argument (see ``arguments(for:parameters:)``); a placeholder with no value means **not ready**, and so does
+/// any parameter value over 256 characters (UTF-16 code units) or a `contains` template over 128. A condition that is not
+/// of the shape the validator accepts, from an argument that skipped it, is also not ready: the script fails closed and
+/// never throws.
+///
+/// ```text
+/// // Poll: null means "not yet", a string is the snapshot.
+/// let arguments = try PageCollector.arguments(for: recipe, parameters: ["code": code])
+/// while clock.now < deadline {
+///     if let text = try await webView.callAsyncJavaScript(
+///         PageCollector.script, arguments: arguments, in: nil, contentWorld: .page) as? String { return text }
+///     try await Task.sleep(for: .milliseconds(100))
+/// }
+/// ```
 ///
 /// ## The snapshot
 ///
@@ -47,7 +75,10 @@ import Foundation
 ///   content), grouped by selector in the order the recipe lists them, in document order within a selector.
 /// - `scripts` holds one string per element matched by the `scriptTexts` selectors, the raw text, in the same order.
 /// - `dom` has one member per read, named as the read is, whose value is a string or `null` (no element, no such
-///   attribute, or the value was dropped by a cap). The first match of the selector is the one read.
+///   attribute, or the value was dropped by a cap). The first match of the selector is the one read. For
+///   ``DOMRead/Kind/videoWidth`` and ``DOMRead/Kind/videoHeight`` the value is the element's DOM **property** (never the
+///   attribute of that name) as decimal text such as `"720"`: `"0"` for a video whose media has not loaded, `null` when no
+///   element matches or the element is not a video (or the property is not a whole number from 0 to 2,147,483,647).
 /// - `truncated` is the boolean `true`, **present only when a cap was hit**; it is otherwise absent.
 ///
 /// A program reads these members with the ordinary operators (`member`, `elements`, `parseJSON`,
@@ -71,18 +102,42 @@ import Foundation
 /// still cannot emit such a string: output strings are bounded by ``ExtractionLimits/stringBytes`` (64 KiB), so a rule
 /// searches a large item and emits a part of it.
 public enum PageCollector {
-    /// The name of the one argument the script reads: its value is the recipe's JSON text.
+    /// The name of the argument that carries the recipe: its value is the recipe's JSON text.
     public static let argumentName = "recipe"
 
-    /// The arguments to pass with ``script``: the recipe, validated and written as one JSON string.
+    /// The name of the optional argument that carries the parameters of a readiness condition: its value is one JSON
+    /// string, an object whose members are the parameter names and whose values are strings. The script `JSON.parse`s it
+    /// and never concatenates it into code. When it is absent the script reads no parameters.
+    public static let parametersArgumentName = "parameters"
+
+    /// The arguments to pass with ``script``: the recipe, validated and written as one JSON string, and, when there
+    /// are parameters, one more JSON string holding them.
     ///
-    /// - Parameter recipe: The recipe. It is checked with ``RecipeValidator/validate(_:)`` first, so a recipe the
-    ///   validator would refuse is never given to a page.
-    /// - Returns: A dictionary with the single key ``argumentName``.
+    /// The parameters fill the `{name}` placeholders of the recipe's ``ReadyCondition/contains``. They are consumer data
+    /// and are not checked here: a value over 256 characters, or a placeholder that has no value, is not an error to
+    /// throw, it only means the page is **not ready**, so the script returns `null` and a polling reader tries again.
+    ///
+    /// - Parameters:
+    ///   - recipe: The recipe. It is checked with ``RecipeValidator/validate(_:)`` first, so a recipe the validator would
+    ///     refuse is never given to a page.
+    ///   - parameters: The values for the readiness condition's placeholders. Empty by default; when empty, the result is
+    ///     exactly what `arguments(for:)` always returned (the recipe alone).
+    /// - Returns: A dictionary with the key ``argumentName`` and, if `parameters` is not empty, the key
+    ///   ``parametersArgumentName``.
     /// - Throws: The rejection from ``RecipeValidator/validate(_:)``.
-    public static func arguments(for recipe: PageRecipe) throws(ExtractionRejection) -> [String: String] {
+    public static func arguments(
+        for recipe: PageRecipe,
+        parameters: [String: String] = [:]
+    ) throws(ExtractionRejection) -> [String: String] {
         try RecipeValidator.validate(recipe)
-        return [argumentName: String(decoding: recipe.encoded(), as: UTF8.self)]
+        var result = [argumentName: String(decoding: recipe.encoded(), as: UTF8.self)]
+        if !parameters.isEmpty {
+            let members = parameters
+                .sorted { $0.key.utf8.lexicographicallyPrecedes($1.key.utf8) }
+                .map { JSONValue.Member(name: $0.key, value: .string($0.value)) }
+            result[parametersArgumentName] = String(decoding: JSONWriter.data(.object(members)), as: UTF8.self)
+        }
+        return result
     }
 
     /// The collector, as the body of an asynchronous function that takes one argument, `recipe`, and returns the snapshot
@@ -96,8 +151,12 @@ public enum PageCollector {
     const MAX_STRING = 4194304;
     const MAX_TOTAL = 8388608;
     const RESERVE = 1024;
+    const MAX_CONTAINS = 128;
+    const MAX_PARAMETER = 256;
     const ATTRIBUTES = ["src", "href", "content", "value"];
+    const PROPERTIES = ["videoWidth", "videoHeight"];
     const NAME = /^[A-Za-z][A-Za-z0-9_]{0,31}$/;
+    const PLACEHOLDER = /\{([A-Za-z][A-Za-z0-9_]{0,31})\}/g;
 
     let truncated = false;
     let stopped = false;
@@ -170,6 +229,84 @@ public enum PageCollector {
       }
     }
 
+    function parameterValues() {
+      const values = Object.create(null);
+      let tooLong = false;
+      let supplied = null;
+      if (typeof parameters === "string") {
+        try {
+          supplied = JSON.parse(parameters);
+        } catch (error) {
+          supplied = null;
+        }
+      }
+      if (typeof supplied !== "object" || supplied === null || Array.isArray(supplied)) {
+        return { values: values, tooLong: tooLong };
+      }
+      for (const key of Object.keys(supplied)) {
+        const item = supplied[key];
+        if (typeof item !== "string") {
+          continue;
+        }
+        if (item.length > MAX_PARAMETER) {
+          tooLong = true;
+        }
+        values[key] = item;
+      }
+      return { values: values, tooLong: tooLong };
+    }
+
+    function isReady(condition) {
+      if (condition === undefined) {
+        return true;
+      }
+      if (typeof condition !== "object" || condition === null || Array.isArray(condition) || typeof condition.selector !== "string") {
+        return false;
+      }
+      const supplied = parameterValues();
+      if (supplied.tooLong) {
+        return false;
+      }
+      let needle = null;
+      if (condition.contains !== undefined) {
+        if (typeof condition.contains !== "string" || condition.contains.length === 0 || condition.contains.length > MAX_CONTAINS) {
+          return false;
+        }
+        let missing = false;
+        needle = condition.contains.replace(PLACEHOLDER, function (whole, name) {
+          const value = supplied.values[name];
+          if (typeof value !== "string") {
+            missing = true;
+            return "";
+          }
+          return value;
+        });
+        if (missing) {
+          return false;
+        }
+      }
+      const found = query(document, condition.selector);
+      const count = Math.min(found.length, MAX_MATCHES);
+      if (needle === null) {
+        return count > 0;
+      }
+      for (let i = 0; i < count; i++) {
+        const text = found[i].textContent;
+        if (typeof text === "string" && text.includes(needle)) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function propertyText(element, name) {
+      const value = element[name];
+      if (typeof value !== "number" || !Number.isInteger(value) || value < 0 || value > 2147483647) {
+        return null;
+      }
+      return String(value);
+    }
+
     function stringList(value, limit) {
       if (!Array.isArray(value)) {
         return [];
@@ -233,6 +370,8 @@ public enum PageCollector {
       let text = null;
       if (ATTRIBUTES.indexOf(spec.read) >= 0) {
         text = element.getAttribute(spec.read);
+      } else if (PROPERTIES.indexOf(spec.read) >= 0) {
+        text = propertyText(element, spec.read);
       } else if (spec.read === "text" && spec.excluding.length === 0) {
         text = element.textContent;
       } else {
@@ -251,7 +390,7 @@ public enum PageCollector {
           continue;
         }
         const kind = item.read;
-        const known = kind === "text" || kind === "textWithLineBreaks" || ATTRIBUTES.indexOf(kind) >= 0;
+        const known = kind === "text" || kind === "textWithLineBreaks" || ATTRIBUTES.indexOf(kind) >= 0 || PROPERTIES.indexOf(kind) >= 0;
         specs.push({
           name: item.name,
           selector: typeof item.selector === "string" ? item.selector : null,
@@ -269,6 +408,10 @@ public enum PageCollector {
       parsed = null;
     }
     const wanted = (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)) ? parsed : {};
+
+    if (!isReady(wanted.ready)) {
+      return null;
+    }
 
     const path = admit(String(location.pathname));
     const blocks = collect(stringList(wanted.jsonBlocks, MAX_LIST));

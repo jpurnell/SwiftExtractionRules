@@ -8,6 +8,18 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- Phase 3b, two additive collector features that a real page-polling app needed. **Readiness:** `PageRecipe.ready`, an optional
+  `ReadyCondition` (`selector`, and `contains`, a plain case-sensitive substring template with at most 4 `{name}`
+  placeholders, 1 to 128 printable ASCII characters). The collector returns JavaScript `null` (so a polling reader tries
+  again) until at least one of the first 256 elements matched by the selector exists and contains the substring; it then
+  returns exactly the snapshot it returned before. A placeholder with no value, or a parameter value over 256 characters, is
+  not ready. It is tested before any cap or clone work. `PageCollector.arguments(for:parameters:)` adds a `parameters`
+  argument (one JSON string, only when parameters are given; `arguments(for:)` is unchanged) and
+  `PageCollector.parametersArgumentName`. `ExtractionRejection.disallowedReady(_:)` names a refused `contains`. The member is
+  optional in strict decoding and omitted from the canonical encoding when absent, so every existing recipe decodes and encodes
+  as before. **Property reads:** `DOMRead.Kind.videoWidth` and `.videoHeight` read the element's DOM property (not an
+  attribute) as decimal text in the snapshot's `dom` (`"0"` for unloaded media, `null` for no element or a non-video);
+  `DOMRead.Kind.isProperty`; exclusions on a property read are refused. Nothing was removed or changed.
 - `Extractor.measure(_:parameters:)` (bytes and parsed value) and `ExtractionMeasurement`: the result together with the fuel it spent, so
   a consumer can calibrate its limits from real documents. Found necessary in the signed-rules integration review; additive.
 - `Program.init(decoding:)`: build a program from a `JSONValue` with a typed `ExtractionRejection`, for a rules body that carries its

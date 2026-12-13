@@ -1060,7 +1060,7 @@ The fixed collector (``PageCollector``) reads a loaded page and returns this JSO
 | `path` | string | the page's `location.pathname`. |
 | `blocks` | array of strings | the text content of every element matched by the recipe's `jsonBlocks` selectors, grouped by selector in the recipe's order, in document order within a selector. Each string is JSON text, for `parseJSON`. |
 | `scripts` | array of strings | the raw text content of every element matched by the `scriptTexts` selectors, in the same order, for `stringAfterKey`. |
-| `dom` | object | one member per read, named as the read is: a string, or `null` when there is no element, no such attribute or the value was dropped by a cap. The first match of the read's selector is the one read. |
+| `dom` | object | one member per read, named as the read is: a string, or `null` when there is no element, no such attribute or the value was dropped by a cap. The first match of the read's selector is the one read. For the property kinds `videoWidth` and `videoHeight` the string is the element's DOM **property** as decimal text, for example `"720"`: `"0"` for a `video` element whose media has not loaded, `null` for no element or an element that is not a video. A program reads the number with `parseJSON` and then `asInteger`. |
 | `truncated` | `true` | present **only when a cap was hit**, and then always `true`; otherwise the member is absent. |
 
 A program reads it with the ordinary operators: `member(input, "path")` and `startsWith` to branch on the page,
@@ -1093,10 +1093,54 @@ A ``PageRecipe`` says what the collector should read; it is the only part of rea
 }
 ```
 
-A read is `text`, `textWithLineBreaks` (each `<br>` becomes a line feed) or one of four attributes, `src`, `href`,
-`content`, `value`. Nothing else can be read: there is no markup, no other attribute and no computed style. For the text
-reads, `excluding` lists descendants to remove first, and **they are removed from a clone of the element, never from the
-live page**. The trim is the program's job (`trimmed`), not the collector's. Attribute reads cannot carry exclusions.
+A read is `text`, `textWithLineBreaks` (each `<br>` becomes a line feed), one of four attributes, `src`, `href`,
+`content`, `value`, or one of two properties, `videoWidth` and `videoHeight`. Nothing else can be read: there is no markup,
+no other attribute or property and no computed style. For the text reads, `excluding` lists descendants to remove first,
+and **they are removed from a clone of the element, never from the live page**. The trim is the program's job
+(`trimmed`), not the collector's. Attribute reads and property reads cannot carry exclusions (the validator refuses them
+with ``ExtractionRejection/disallowedRead(_:)``).
+
+**The property reads** take the element's DOM property, not an attribute of the same name: a `video` that has an attribute
+`videoWidth="999"` and no loaded media reads `"0"`. The value is decimal text (`"720"`), because every `dom` value is a
+string or `null`; a program turns it into a number with `{"asInteger": {"of": {"parseJSON": {"of": E}}}}`. A `video`
+whose metadata has not loaded gives `"0"`, no matching element gives `null`, and so does an element that has no such
+property (a `div`). Nothing else of this kind exists (no `naturalWidth` and the like): a read is added when a real response
+needs it.
+
+#### Readiness: waiting for a page that fills itself in
+
+A page may carry its data only after it has loaded (late hydration). A web view reader therefore usually runs the collector
+again, on the page that is already loaded, until it returns something other than `null` or a time limit passes. The
+recipe's optional `ready` member says when the page is worth reading:
+
+```json
+{
+  "jsonBlocks": ["script#post"],
+  "scriptTexts": [],
+  "reads": [],
+  "ready": {"selector": "script#post", "contains": "\"id\":\"{code}\""}
+}
+```
+
+**The polling contract: `null` means not ready.** The collector returns JavaScript `null`, and not a snapshot, unless at
+least one element matched by `selector` exists (at most the first 256 matches are examined) and, if `contains` is present,
+the text content of at least one of them includes it. Otherwise it returns exactly the snapshot it would return for the
+recipe without `ready`. The test is a plain, case-sensitive substring test: no regular expression, no wildcard, no
+trimming. A recipe without `ready` always returns a snapshot, as it always did.
+
+`contains` is a **template**: each `{name}` is replaced, by plain string replacement in one pass (a replaced value is not
+expanded again), with the value of the parameter `name` that the consumer passed to
+``PageCollector/arguments(for:parameters:)``. A placeholder that has no value means **not ready**, and so does any parameter
+value over 256 characters: the collector never throws code over it, it returns `null`. The parameters reach the script as
+one JSON string that it parses, never as text of the script.
+
+The grammar, all of it checked by ``RecipeValidator/validate(_:)`` and by strict decoding: `ready` is optional (a recipe
+written without it decodes, and encodes as it always did; every other member stays required, and an unknown member is
+refused); `selector` follows the selector rules; `contains` is optional, 1 to 128 characters of printable ASCII with at most
+4 `{name}` placeholders whose names are a letter followed by up to 31 letters, digits or underscores, and no other brace.
+The condition is tested before anything else the recipe asks for, so a page that is not ready costs one selector query and at
+most 256 substring tests, whatever else the recipe reads. A condition that has the wrong shape, from an argument that
+skipped the validator, is also not ready.
 
 ### The fetch recipe
 
@@ -1136,7 +1180,7 @@ template check, so the value is encoded and the result is checked).
 ### Where the checks run
 
 ``RecipeValidator`` is what a consumer calls from the validation hook of its rules store, so a rule set with a bad recipe never
-replaces a good one. The collector and the URL builder check again on use (``PageCollector/arguments(for:)`` validates the recipe,
+replaces a good one. The collector and the URL builder check again on use (``PageCollector/arguments(for:parameters:)`` validates the recipe,
 and ``FetchRecipe/url(scheme:host:parameters:)`` validates the path and query), and the collector's script treats every selector as
 hostile even so: a selector over 128 characters is never given to the browser's selector engine, and a selector the browser rejects is an
 empty result. The recipe's text reaches the script as **one JSON string argument that the script parses**, never as source.
@@ -1197,6 +1241,7 @@ appears in some case, that this article's worked program is the fixture's, and t
 
 - ``PageRecipe``
 - ``DOMRead``
+- ``ReadyCondition``
 - ``FetchRecipe``
 - ``RecipeValidator``
 - ``PageCollector``

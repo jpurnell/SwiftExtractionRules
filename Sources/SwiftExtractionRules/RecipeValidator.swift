@@ -12,6 +12,7 @@ import Foundation
 /// | Headers | 8 |
 /// | A selector | 1 to 128 characters, the permitted language below |
 /// | A read name | a letter, then up to 31 letters, digits or underscores; unique within the recipe |
+/// | A readiness selector; a readiness `contains` template | a selector as above; 1 to 128 characters of printable ASCII with at most 4 `{name}` placeholders |
 /// | A path template | `/`, then at most 255 characters of `A-Za-z0-9-._~/` and `{name}` placeholders |
 /// | A query name; a query value template | 1 to 64 characters; at most 128 characters |
 /// | A header name; a header value | a token of at most 64 characters; printable ASCII, at most 256 characters |
@@ -49,17 +50,22 @@ public enum RecipeValidator {
     public static let maximumHeaders = 8
     /// The longest header value, in characters.
     public static let maximumHeaderValueLength = 256
+    /// The longest readiness `contains` template, in characters.
+    public static let maximumReadyContainsLength = 128
+    /// The most placeholders in a readiness `contains` template.
+    public static let maximumReadyPlaceholders = 4
 
     // MARK: Page recipes
 
     /// Checks a page recipe, throwing the first reason it must not be used.
     ///
     /// The order is: the three list lengths, then `jsonBlocks`, `scriptTexts` and each read in order (its name, its
-    /// selector, its exclusions, and that only text reads have exclusions), then that names are unique.
+    /// selector, its exclusions, and that only text reads have exclusions), then that names are unique, then the readiness
+    /// condition (its selector, then its `contains` template).
     ///
     /// - Throws: ``ExtractionRejection/tooManyEntries(_:)``, ``ExtractionRejection/disallowedSelector(_:)``,
     ///   ``ExtractionRejection/disallowedName(_:)``, ``ExtractionRejection/duplicateName(_:)`` or
-    ///   ``ExtractionRejection/disallowedRead(_:)``.
+    ///   ``ExtractionRejection/disallowedRead(_:)`` or ``ExtractionRejection/disallowedReady(_:)``.
     public static func validate(_ recipe: PageRecipe) throws(ExtractionRejection) {
         guard recipe.jsonBlocks.count <= maximumListEntries else { throw .tooManyEntries("jsonBlocks") }
         guard recipe.scriptTexts.count <= maximumListEntries else { throw .tooManyEntries("scriptTexts") }
@@ -76,13 +82,26 @@ public enum RecipeValidator {
             guard seen.insert(read.name).inserted else { throw .duplicateName(RecipeCodec.echo(read.name)) }
             guard SelectorCheck.isAcceptable(read.selector) else { throw .disallowedSelector("reads[\(index)].selector") }
             guard read.excluding.count <= maximumExclusions else { throw .tooManyEntries("reads[\(index)].excluding") }
-            guard read.excluding.isEmpty || !read.read.isAttribute else { throw .disallowedRead(read.name) }
+            guard read.excluding.isEmpty || !(read.read.isAttribute || read.read.isProperty) else { throw .disallowedRead(read.name) }
             for (position, selector) in read.excluding.enumerated() {
                 guard SelectorCheck.isAcceptable(selector) else {
                     throw .disallowedSelector("reads[\(index)].excluding[\(position)]")
                 }
             }
         }
+        if let ready = recipe.ready { try validate(ready) }
+    }
+
+    /// The readiness condition: its selector as any selector, and its `contains` template.
+    private static func validate(_ ready: ReadyCondition) throws(ExtractionRejection) {
+        guard SelectorCheck.isAcceptable(ready.selector) else { throw .disallowedSelector("ready.selector") }
+        guard let template = ready.contains else { return }
+        guard !template.isEmpty, template.utf8.count <= maximumReadyContainsLength,
+              let pieces = Template.parse(template, literal: { $0 >= 0x20 && $0 <= 0x7E })
+        else { throw .disallowedReady("ready.contains") }
+        var placeholders = 0
+        for case .placeholder in pieces { placeholders += 1 }
+        guard placeholders <= maximumReadyPlaceholders else { throw .disallowedReady("ready.contains") }
     }
 
     // MARK: Fetch recipes
