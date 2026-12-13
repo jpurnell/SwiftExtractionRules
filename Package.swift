@@ -34,6 +34,7 @@ let package = Package(
         .testTarget(
             name: "SwiftExtractionRulesTests",
             dependencies: ["SwiftExtractionRules"],
+            resources: [.copy("Fixtures")],
             swiftSettings: [
                 .enableUpcomingFeature("ApproachableConcurrency"),
             ]

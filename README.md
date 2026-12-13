@@ -4,7 +4,8 @@ A bounded, closed extraction language: rules are **data** that a small interpret
 fixed-shape record or a named failure. It cannot run code, cannot contact a host the app did not pin, and cannot use
 more than a stated amount of time or memory, whatever the rules say.
 
-**Status: pre-release.** Nothing is built yet beyond the scaffold. The design is `project/plans/proposals/ExtractionRules.md`
+**Status: pre-release, Phase 1.** Built: the bounded JSON reader (`BoundedJSON`), `ExtractionLimits` and the failure
+vocabulary. Not built yet: the expression language, validator and evaluator. The design is `project/plans/proposals/ExtractionRules.md`
 in the private companion repository, `SwiftExtractionRules-project`.
 
 ## Requirements
