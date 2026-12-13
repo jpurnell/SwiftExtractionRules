@@ -6,7 +6,7 @@ import Testing
 /// `WritingExtractionRules.md`; nothing here is produced by running the decoder.
 struct Spelling: Sendable, CustomTestStringConvertible {
     let json: String
-    let expected: Expression
+    let expected: ExtractionExpression
     var testDescription: String { json }
 }
 
@@ -277,9 +277,9 @@ struct DecodableRouteTests {
         }
     }
 
-    @Test("an Expression decodes on its own")
+    @Test("an ExtractionExpression decodes on its own")
     func expressionAlone() throws {
-        let expression = try JSONDecoder().decode(Expression.self, from: Data("{\"first\":{\"of\":{\"input\":{}}}}".utf8))
+        let expression = try JSONDecoder().decode(ExtractionExpression.self, from: Data("{\"first\":{\"of\":{\"input\":{}}}}".utf8))
         #expect(expression == .first(of: .input))
     }
 

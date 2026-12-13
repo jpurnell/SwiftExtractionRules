@@ -40,7 +40,7 @@ struct ValidatorLimitTests {
 
     @Test("a wide program is not deep: depth counts the longest path only")
     func depthIsNotWidth() {
-        let wide = text(.coalesce(Array(repeating: Expression.input, count: 50)))
+        let wide = text(.coalesce(Array(repeating: ExtractionExpression.input, count: 50)))
         var limits = ExtractionLimits()
         limits.programDepth = 5
         #expect(rejection(of: wide, schema: .string, limits: limits) == nil)
@@ -49,8 +49,8 @@ struct ValidatorLimitTests {
     }
 
     /// `list` nested `levels` deep, innermost mapping `current` to strings.
-    private func nestedLists(_ levels: Int) -> (Expression, Schema) {
-        var expression = Expression.asString(of: .current)
+    private func nestedLists(_ levels: Int) -> (ExtractionExpression, Schema) {
+        var expression = ExtractionExpression.asString(of: .current)
         var schema = Schema.string
         for level in 0..<levels {
             expression = .list(over: level == levels - 1 ? .input : .current, element: expression)
@@ -82,7 +82,7 @@ struct ValidatorLimitTests {
         let nestedInKey = text(.maxBy(of: .input, key: .number(of: .first(of: .elements(of: .current)))))
         #expect(rejection(of: nestedInKey, schema: .string, limits: limits) == .tooNested)
         // find inside list's element: level 2.
-        let nestedInElement = Expression.list(over: .input, element: text(.find(in: .current, where: .has("a"), maxDepth: 2)))
+        let nestedInElement = ExtractionExpression.list(over: .input, element: text(.find(in: .current, where: .has("a"), maxDepth: 2)))
         #expect(rejection(of: nestedInElement, schema: .list(.string), limits: limits) == .tooNested)
         limits.iterationNesting = 2
         #expect(rejection(of: nestedInElement, schema: .list(.string), limits: limits) == nil)
@@ -120,7 +120,7 @@ struct ValidatorLimitTests {
 
     @Test("find.maxDepth must be between 1 and the JSON depth ceiling")
     func findDepthRange() {
-        func find(_ depth: Int) -> Expression { text(.find(in: .input, where: .has("a"), maxDepth: depth)) }
+        func find(_ depth: Int) -> ExtractionExpression { text(.find(in: .input, where: .has("a"), maxDepth: depth)) }
         #expect(rejection(of: find(0), schema: .string) == .malformedProgram)
         #expect(rejection(of: find(-1), schema: .string) == .malformedProgram)
         #expect(rejection(of: find(1), schema: .string) == nil)
@@ -131,7 +131,7 @@ struct ValidatorLimitTests {
 
     @Test("stringAfterKey.key must be non-empty, free of quotes, backslashes and control characters, and at most 128 bytes")
     func stringAfterKeyRules() {
-        func scan(_ key: String) -> Expression { text(.stringAfterKey(in: .input, key: key)) }
+        func scan(_ key: String) -> ExtractionExpression { text(.stringAfterKey(in: .input, key: key)) }
         #expect(rejection(of: scan("payload"), schema: .string) == nil)
         #expect(rejection(of: scan(""), schema: .string) == .malformedProgram)
         #expect(rejection(of: scan("a\"b"), schema: .string) == .malformedProgram)
@@ -143,7 +143,7 @@ struct ValidatorLimitTests {
 
     @Test("oneOf lists have 1 to 64 entries")
     func oneOfBounds() {
-        func values(_ count: Int) -> Expression {
+        func values(_ count: Int) -> ExtractionExpression {
             text(.filter(of: .input, where: .oneOf(member: "k", values: (0..<count).map { Literal.integer($0) })))
         }
         #expect(rejection(of: values(0), schema: .string) == .malformedProgram)
@@ -209,7 +209,7 @@ struct ValidatorScopeTests {
         let leaked = text(.coalesce([.bind(name: "m", value: .input, in: .ref("m")), .ref("m")]))
         #expect(rejection(of: leaked, schema: .string) == .malformedProgram)
         // A let is visible inside nested iteration bodies.
-        let nested = Expression.bind(name: "m", value: .input, in: .list(over: .elements(of: .input), element: text(.ref("m"))))
+        let nested = ExtractionExpression.bind(name: "m", value: .input, in: .list(over: .elements(of: .input), element: text(.ref("m"))))
         #expect(rejection(of: nested, schema: .list(.string)) == nil)
     }
 
@@ -230,7 +230,7 @@ struct ValidatorScopeTests {
 
     @Test("let names are identifiers of 1 to 64 characters")
     func letNames() {
-        func bound(_ name: String) -> Expression { text(.bind(name: name, value: .input, in: .ref(name))) }
+        func bound(_ name: String) -> ExtractionExpression { text(.bind(name: name, value: .input, in: .ref(name))) }
         #expect(rejection(of: bound("media_2"), schema: .string) == nil)
         #expect(rejection(of: bound(""), schema: .string) == .malformedProgram)
         #expect(rejection(of: bound("a-b"), schema: .string) == .malformedProgram)
@@ -255,7 +255,7 @@ struct ValidatorScopeTests {
 
     @Test("a signal must be in the consumer's declared set")
     func signalSet() {
-        let program = Expression.ifExists(of: .input, then: .record([:]), else: .signal("login"))
+        let program = ExtractionExpression.ifExists(of: .input, then: .record([:]), else: .signal("login"))
         #expect(rejection(of: program, schema: .record([:]), signals: ["login"]) == nil)
         #expect(rejection(of: program, schema: .record([:]), signals: []) == .malformedProgram)
         #expect(rejection(of: program, schema: .record([:]), signals: ["gone"]) == .malformedProgram)
@@ -264,9 +264,9 @@ struct ValidatorScopeTests {
 
     @Test("asURL and required labels are 1 to 64 printable ASCII characters")
     func labels() {
-        func url(_ label: String) -> Expression { .required(label: "u", of: .asURL(label: label, of: .first(of: .input))) }
-        func required(_ label: String) -> Expression { .required(label: label, of: .asString(of: .first(of: .input))) }
-        let makers: [(String) -> Expression] = [url, required]
+        func url(_ label: String) -> ExtractionExpression { .required(label: "u", of: .asURL(label: label, of: .first(of: .input))) }
+        func required(_ label: String) -> ExtractionExpression { .required(label: label, of: .asString(of: .first(of: .input))) }
+        let makers: [(String) -> ExtractionExpression] = [url, required]
         let schemas: [Schema] = [.url, .string]
         for (make, schema) in zip(makers, schemas) {
             #expect(rejection(of: make("image address"), schema: schema) == nil)
@@ -283,7 +283,7 @@ struct ValidatorScopeTests {
 
     @Test("record field names are 1 to 64 printable ASCII characters")
     func fieldNames() {
-        func record(_ name: String) -> Expression { .record([name: .required(label: "x", of: .asString(of: .first(of: .input)))]) }
+        func record(_ name: String) -> ExtractionExpression { .record([name: .required(label: "x", of: .asString(of: .first(of: .input)))]) }
         func schema(_ name: String) -> Schema { .record([name: .string]) }
         #expect(rejection(of: record("title"), schema: schema("title")) == nil)
         #expect(rejection(of: record(""), schema: schema("")) == .malformedProgram)
@@ -298,7 +298,7 @@ struct ValidatorTypeTests {
 
     @Test("a record with required and optional fields matches its schema")
     func matches() {
-        let program = Expression.record([
+        let program = ExtractionExpression.record([
             "title": .optional(of: .asString(of: .first(of: .member(of: .input, name: "title")))),
             "id": .required(label: "id", of: .asString(of: .first(of: .member(of: .input, name: "id")))),
         ])
@@ -308,14 +308,14 @@ struct ValidatorTypeTests {
 
     @Test("a required field that is not wrapped in required fails, with its path")
     func requiredFieldNeedsRequired() {
-        let program = Expression.record(["id": .asString(of: .first(of: .member(of: .input, name: "id")))])
+        let program = ExtractionExpression.record(["id": .asString(of: .first(of: .member(of: .input, name: "id")))])
         #expect(rejection(of: program, schema: .record(["id": .string])) == .outputDoesNotMatchSchema(path: "id"))
     }
 
     @Test("an optional schema accepts an optional or a required expression; a required schema accepts only required")
     func cardinalityAgainstSchema() {
-        let optionalExpression = Expression.asInteger(of: .first(of: .input))
-        let requiredExpression = Expression.required(label: "n", of: optionalExpression)
+        let optionalExpression = ExtractionExpression.asInteger(of: .first(of: .input))
+        let requiredExpression = ExtractionExpression.required(label: "n", of: optionalExpression)
         #expect(rejection(of: field(optionalExpression), schema: fieldSchema(.optional(.integer))) == nil)
         #expect(rejection(of: field(requiredExpression), schema: fieldSchema(.optional(.integer))) == nil)
         #expect(rejection(of: field(requiredExpression), schema: fieldSchema(.integer)) == nil)
@@ -330,7 +330,7 @@ struct ValidatorTypeTests {
 
     @Test("a kind mismatch is reported with the path of the field, through lists")
     func kindMismatchPath() {
-        func itemProgram(url: Expression) -> Expression {
+        func itemProgram(url: ExtractionExpression) -> ExtractionExpression {
             .record(["items": .list(over: .elements(of: .member(of: .input, name: "variants")), element: .record([
                 "kind": .required(label: "kind", of: .asString(of: .first(of: .member(of: .current, name: "kind")))),
                 "url": url,
@@ -339,17 +339,17 @@ struct ValidatorTypeTests {
             ]))])
         }
         let schema = Schema.record(["items": .list(item)])
-        let good = Expression.required(label: "url", of: .asURL(label: "url", of: .first(of: .member(of: .current, name: "url"))))
+        let good = ExtractionExpression.required(label: "url", of: .asURL(label: "url", of: .first(of: .member(of: .current, name: "url"))))
         #expect(rejection(of: itemProgram(url: good), schema: schema) == nil)
-        let wrongKind = Expression.required(label: "url", of: .asString(of: .first(of: .member(of: .current, name: "url"))))
+        let wrongKind = ExtractionExpression.required(label: "url", of: .asString(of: .first(of: .member(of: .current, name: "url"))))
         #expect(rejection(of: itemProgram(url: wrongKind), schema: schema) == .outputDoesNotMatchSchema(path: "items[].url"))
-        let notRequired = Expression.asURL(label: "url", of: .first(of: .member(of: .current, name: "url")))
+        let notRequired = ExtractionExpression.asURL(label: "url", of: .first(of: .member(of: .current, name: "url")))
         #expect(rejection(of: itemProgram(url: notRequired), schema: schema) == .outputDoesNotMatchSchema(path: "items[].url"))
     }
 
     @Test("a record with a field the schema lacks, or lacking one it has, fails at that field")
     func fieldSets() {
-        let field = Expression.required(label: "a", of: .asString(of: .first(of: .input)))
+        let field = ExtractionExpression.required(label: "a", of: .asString(of: .first(of: .input)))
         #expect(rejection(of: .record(["a": field, "b": field]), schema: .record(["a": .string])) == .outputDoesNotMatchSchema(path: "b"))
         #expect(rejection(of: .record(["a": field]), schema: .record(["a": .string, "b": .string])) == .outputDoesNotMatchSchema(path: "b"))
         #expect(rejection(of: .record(["a": field]), schema: .record(["a": .string, "b": .optional(.string)])) == .outputDoesNotMatchSchema(path: "b"))
@@ -369,7 +369,7 @@ struct ValidatorTypeTests {
     @Test("list elements are single values: an optional element expression is allowed, and a list of lists is checked")
     func listElements() {
         #expect(rejection(of: .list(over: .input, element: .asInteger(of: .first(of: .current))), schema: .list(.integer)) == nil)
-        let nested = Expression.list(over: .input, element: .list(over: .current, element: .asString(of: .current)))
+        let nested = ExtractionExpression.list(over: .input, element: .list(over: .current, element: .asString(of: .current)))
         #expect(rejection(of: nested, schema: .list(.list(.string))) == nil)
         #expect(rejection(of: nested, schema: .list(.list(.integer))) == .outputDoesNotMatchSchema(path: "[][]"))
     }
@@ -377,17 +377,17 @@ struct ValidatorTypeTests {
     @Test("a program that always signals matches any schema, and a branch that signals takes the type of the other branch")
     func signalIsBottom() {
         #expect(rejection(of: .signal("gone"), schema: .string, signals: ["gone"]) == nil)
-        let branch = Expression.ifExists(of: .input, then: .required(label: "a", of: .asInteger(of: .first(of: .input))), else: .signal("gone"))
+        let branch = ExtractionExpression.ifExists(of: .input, then: .required(label: "a", of: .asInteger(of: .first(of: .input))), else: .signal("gone"))
         #expect(rejection(of: branch, schema: .integer, signals: ["gone"]) == nil)
         #expect(rejection(of: branch, schema: .string, signals: ["gone"]) == .outputDoesNotMatchSchema(path: ""))
-        let coalesced = Expression.coalesce([.asInteger(of: .first(of: .input)), .signal("gone")])
+        let coalesced = ExtractionExpression.coalesce([.asInteger(of: .first(of: .input)), .signal("gone")])
         #expect(rejection(of: coalesced, schema: .integer, signals: ["gone"]) == nil)   // never empty: the signal ends it
     }
 
     @Test("coalesce and ifExists need alternatives of the same kind")
     func sameKind() {
-        let integer = Expression.asInteger(of: .first(of: .input))
-        let string = Expression.asString(of: .first(of: .input))
+        let integer = ExtractionExpression.asInteger(of: .first(of: .input))
+        let string = ExtractionExpression.asString(of: .first(of: .input))
         let schema = fieldSchema(.optional(.integer))
         #expect(rejection(of: field(.coalesce([integer, string])), schema: schema) == .malformedProgram)
         #expect(rejection(of: field(.ifExists(of: .input, then: integer, else: string)), schema: schema) == .malformedProgram)
@@ -397,8 +397,8 @@ struct ValidatorTypeTests {
 
     @Test("coalesce cardinality: a one anywhere makes it one; ifExists takes the wider of its branches")
     func cardinalityRules() {
-        let optionalInt = Expression.asInteger(of: .first(of: .input))
-        let requiredInt = Expression.required(label: "n", of: optionalInt)
+        let optionalInt = ExtractionExpression.asInteger(of: .first(of: .input))
+        let requiredInt = ExtractionExpression.required(label: "n", of: optionalInt)
         let schema = fieldSchema(.integer)
         #expect(rejection(of: field(.coalesce([optionalInt, requiredInt])), schema: schema) == nil)
         #expect(rejection(of: field(.coalesce([requiredInt, optionalInt])), schema: schema) == nil)
@@ -461,7 +461,7 @@ struct ValidatorTypeTests {
 
     @Test("a program with the same shape as the schema but a different order of record fields is accepted: order does not matter")
     func recordOrder() {
-        let field = Expression.required(label: "a", of: .asString(of: .first(of: .input)))
+        let field = ExtractionExpression.required(label: "a", of: .asString(of: .first(of: .input)))
         #expect(rejection(of: .record(["z": field, "a": field]), schema: .record(["a": .string, "z": .string])) == nil)
     }
 }

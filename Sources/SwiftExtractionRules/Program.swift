@@ -35,10 +35,10 @@ public struct Program: Sendable, Equatable {
     /// The parameter names the program may read with `param`. The caller supplies a string for each.
     public let parameters: [String]
     /// The expression the program evaluates.
-    public let output: Expression
+    public let output: ExtractionExpression
 
     /// Creates a program.
-    public init(languageVersion: Int = 1, parameters: [String] = [], output: Expression) {
+    public init(languageVersion: Int = 1, parameters: [String] = [], output: ExtractionExpression) {
         self.languageVersion = languageVersion
         self.parameters = parameters
         self.output = output
@@ -85,7 +85,7 @@ extension Program: Codable {
     }
 }
 
-extension Expression: Codable {
+extension ExtractionExpression: Codable {
     /// Decodes an expression through a `Decoder`, strictly. Throws an ``ExtractionRejection`` for an invalid one.
     public init(from decoder: any Decoder) throws {
         let value = try JSONValue(from: decoder)

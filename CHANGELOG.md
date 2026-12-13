@@ -13,7 +13,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   and number length, document-order objects, and a duplicate-member policy (`lastWins` or `reject`).
 - `JSONValue` and `JSONNumber`: parsed JSON with ordered members; numbers keep their literal text (at most 128 characters: a valid JSONTestSuite file has an 82-character number, so the cap is above it).
 - `ExtractionLimits` (consumer-set; JSON depth is clamped to 512), `ExtractionFailure` and `ExtractionRejection`.
-- Phase 2a, the language without an evaluator: `Program`, `Expression`, `Predicate`, `Number`, `Literal` (the closed
+- Phase 2a, the language without an evaluator: `Program`, `ExtractionExpression`, `ExtractionPredicate`, `ExtractionNumber`, `Literal` (the closed
   vocabulary of 39 operators), `Schema`, `ExtractedValue`, `GoldenCase`; strict decoding from bytes
   (`Program(parsing:limits:)`, duplicate members refused) and through `Decodable` (both share one decoding function over
   `JSONValue`, which is now `Codable`); a canonical `Program.encoded()`.

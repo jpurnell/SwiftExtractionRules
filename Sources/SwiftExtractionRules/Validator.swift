@@ -147,21 +147,21 @@ struct Validator {
     }
 
     /// The type of a navigation operator over `of`: json in, json out, never more items than went in.
-    func navigate(_ of: Expression, in scope: Scope) throws(ExtractionRejection) -> StaticType {
+    func navigate(_ of: ExtractionExpression, in scope: Scope) throws(ExtractionRejection) -> StaticType {
         let source = try check(of, in: scope)
         try requireJSON(source)
         return StaticType(kind: .json, cardinality: source.cardinality.mapped)
     }
 
     /// A coercion: at most one json value in, an optional output value out.
-    func coerce(_ of: Expression, to kind: Kind, in scope: Scope) throws(ExtractionRejection) -> StaticType {
+    func coerce(_ of: ExtractionExpression, to kind: Kind, in scope: Scope) throws(ExtractionRejection) -> StaticType {
         let source = try check(of, in: scope)
         try requireJSON(source)
         try requireAtMostOne(source)
         return StaticType(kind: kind, cardinality: .optional)
     }
 
-    func check(_ expression: Expression, in scope: Scope) throws(ExtractionRejection) -> StaticType {
+    func check(_ expression: ExtractionExpression, in scope: Scope) throws(ExtractionRejection) -> StaticType {
         switch expression {
         case .input:
             return StaticType(kind: .json, cardinality: .optional)
@@ -286,7 +286,7 @@ struct Validator {
         }
     }
 
-    func checkPredicate(_ predicate: Predicate, in scope: Scope) throws(ExtractionRejection) {
+    func checkPredicate(_ predicate: ExtractionPredicate, in scope: Scope) throws(ExtractionRejection) {
         var inner = scope
         inner.hasCurrent = true
         switch predicate {
@@ -316,7 +316,7 @@ struct Validator {
         }
     }
 
-    func checkNumber(_ number: Number, in scope: Scope) throws(ExtractionRejection) {
+    func checkNumber(_ number: ExtractionNumber, in scope: Scope) throws(ExtractionRejection) {
         var inner = scope
         inner.hasCurrent = true
         switch number {

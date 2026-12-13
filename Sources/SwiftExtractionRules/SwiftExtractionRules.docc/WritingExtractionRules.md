@@ -21,8 +21,9 @@ Three things in the repository are meant to be read together:
 Everything numeric below (fuel costs, limits) is **provisional**: the consumer calibrates it on real inputs, then it is
 frozen with the language version.
 
-> Note: Foundation declares an `Expression` and a `Predicate` of its own. In a file that imports Foundation, write
-> `SwiftExtractionRules.Expression` and `SwiftExtractionRules.Predicate`, or declare a file-level `typealias`.
+> Note: the language's types are named ``ExtractionExpression``, ``ExtractionPredicate`` and ``ExtractionNumber`` because
+> Foundation declares an `Expression` and a `Predicate` of its own. Throughout this article the shorter words "expression",
+> "predicate" and "number" mean those types.
 
 ### Notation in the examples
 
@@ -991,9 +992,9 @@ requirement that it satisfy every `value` and `failure`.
 ### The language
 
 - ``Program``
-- ``Expression``
-- ``Predicate``
-- ``Number``
+- ``ExtractionExpression``
+- ``ExtractionPredicate``
+- ``ExtractionNumber``
 - ``Literal``
 
 ### Types and outcomes

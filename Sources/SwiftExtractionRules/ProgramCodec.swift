@@ -57,7 +57,7 @@ enum ProgramCodec {
         return Program(languageVersion: version, parameters: parameters, output: try expression(outputValue, depth: 0))
     }
 
-    static func expression(_ value: JSONValue, depth: Int) throws(ExtractionRejection) -> Expression {
+    static func expression(_ value: JSONValue, depth: Int) throws(ExtractionRejection) -> ExtractionExpression {
         guard depth < maximumDepth else { throw .tooDeep }
         let (name, operand) = try splitOperator(value)
         let next = depth + 1
@@ -96,7 +96,7 @@ enum ProgramCodec {
             let fields = try members(of: operand, named: ["of", "key"])
             return .maxBy(of: try expression(fields["of"], depth: next), key: try number(fields["key"], depth: next))
         case "coalesce":
-            var alternatives: [Expression] = []
+            var alternatives: [ExtractionExpression] = []
             for item in try array(operand) { alternatives.append(try expression(item, depth: next)) }
             return .coalesce(alternatives)
         case "parseJSON": return .parseJSON(of: try single(operand, depth: next))
@@ -113,7 +113,7 @@ enum ProgramCodec {
         case "record":
             guard case .object(let fields) = operand else { throw .malformedProgram }
             guard fields.count <= maximumOperands else { throw .tooLarge }
-            var result: [String: Expression] = [:]
+            var result: [String: ExtractionExpression] = [:]
             for field in fields {
                 guard result[field.name] == nil else { throw .malformedProgram }
                 result[field.name] = try expression(field.value, depth: next)
@@ -140,7 +140,7 @@ enum ProgramCodec {
         }
     }
 
-    static func predicate(_ value: JSONValue?, depth: Int) throws(ExtractionRejection) -> Predicate {
+    static func predicate(_ value: JSONValue?, depth: Int) throws(ExtractionRejection) -> ExtractionPredicate {
         guard let value else { throw .malformedProgram }
         guard depth < maximumDepth else { throw .tooDeep }
         let (name, operand) = try splitOperator(value)
@@ -162,11 +162,11 @@ enum ProgramCodec {
             let fields = try members(of: operand, named: ["member", "text"])
             return .contains(member: try string(fields["member"]), text: try string(fields["text"]))
         case "any":
-            var predicates: [Predicate] = []
+            var predicates: [ExtractionPredicate] = []
             for item in try array(operand) { predicates.append(try predicate(item, depth: next)) }
             return .any(predicates)
         case "all":
-            var predicates: [Predicate] = []
+            var predicates: [ExtractionPredicate] = []
             for item in try array(operand) { predicates.append(try predicate(item, depth: next)) }
             return .all(predicates)
         default:
@@ -175,7 +175,7 @@ enum ProgramCodec {
         }
     }
 
-    static func number(_ value: JSONValue?, depth: Int) throws(ExtractionRejection) -> Number {
+    static func number(_ value: JSONValue?, depth: Int) throws(ExtractionRejection) -> ExtractionNumber {
         guard let value else { throw .malformedProgram }
         guard depth < maximumDepth else { throw .tooDeep }
         let (name, operand) = try splitOperator(value)
@@ -204,12 +204,12 @@ enum ProgramCodec {
     }
 
     /// The operand of an operator that has one named operand, `of`, which is an expression.
-    private static func single(_ operand: JSONValue, depth: Int) throws(ExtractionRejection) -> Expression {
+    private static func single(_ operand: JSONValue, depth: Int) throws(ExtractionRejection) -> ExtractionExpression {
         let fields = try members(of: operand, named: ["of"])
         return try expression(fields["of"], depth: depth)
     }
 
-    private static func expression(_ value: JSONValue?, depth: Int) throws(ExtractionRejection) -> Expression {
+    private static func expression(_ value: JSONValue?, depth: Int) throws(ExtractionRejection) -> ExtractionExpression {
         guard let value else { throw .malformedProgram }
         return try expression(value, depth: depth)
     }
@@ -264,7 +264,7 @@ enum ProgramCodec {
         ])
     }
 
-    static func json(_ expression: Expression) -> JSONValue {
+    static func json(_ expression: ExtractionExpression) -> JSONValue {
         switch expression {
         case .input: return object([("input", object([]))])
         case .current: return object([("current", object([]))])
@@ -301,7 +301,7 @@ enum ProgramCodec {
         }
     }
 
-    static func json(_ predicate: Predicate) -> JSONValue {
+    static func json(_ predicate: ExtractionPredicate) -> JSONValue {
         switch predicate {
         case .has(let name): return object([("has", .string(name))])
         case .equals(let member, let to): return object([("equals", object([("member", .string(member)), ("to", json(to))]))])
@@ -316,7 +316,7 @@ enum ProgramCodec {
         }
     }
 
-    static func json(_ number: Number) -> JSONValue {
+    static func json(_ number: ExtractionNumber) -> JSONValue {
         switch number {
         case .number(let of): return withOf("number", of)
         case .multiply(let a, let b): return object([("multiply", object([("a", json(a)), ("b", json(b))]))])
@@ -333,7 +333,7 @@ enum ProgramCodec {
         }
     }
 
-    private static func withOf(_ name: String, _ of: Expression) -> JSONValue {
+    private static func withOf(_ name: String, _ of: ExtractionExpression) -> JSONValue {
         object([(name, object([("of", json(of))]))])
     }
 

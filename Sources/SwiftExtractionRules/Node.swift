@@ -1,9 +1,9 @@
 /// One node of a program's tree, of any of the three syntactic classes. Used by the validator and by tooling that
 /// walks a program; not part of the public API.
 enum Node {
-    case expression(Expression)
-    case predicate(Predicate)
-    case number(Number)
+    case expression(ExtractionExpression)
+    case predicate(ExtractionPredicate)
+    case number(ExtractionNumber)
 
     /// The JSON operator name of every operator in the language, by class.
     static let expressionNames: Set<String> = [
@@ -117,7 +117,7 @@ enum Node {
     }
 }
 
-extension Expression {
+extension ExtractionExpression {
     /// Calls `body` for every node of the tree rooted here, pre-order. For trees already validated to be shallow.
     func visit(_ body: (Node) -> Void) {
         func walk(_ node: Node) {

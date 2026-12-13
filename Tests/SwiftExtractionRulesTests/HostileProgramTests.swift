@@ -114,7 +114,7 @@ struct HostileProgramTests {
 
     @Test("a program built in Swift that is 300 levels deep is refused by the validator at the limit, and at the 256-level ceiling when the limit is raised")
     func deepSwiftProgram() {
-        var expression = Expression.input
+        var expression = ExtractionExpression.input
         for _ in 0..<300 { expression = .first(of: expression) }
         let schema = Schema.string
         let program = Program(languageVersion: 1, parameters: [], output: .required(label: "s", of: .asString(of: expression)))
@@ -138,8 +138,8 @@ struct MutatedProgramTests {
     ].map { String(decoding: $0, as: UTF8.self) }
 
     static let itemsProgram: Program = {
-        func member(_ name: String) -> Expression { .first(of: .member(of: .current, name: name)) }
-        let element = Expression.record([
+        func member(_ name: String) -> ExtractionExpression { .first(of: .member(of: .current, name: name)) }
+        let element = ExtractionExpression.record([
             "kind": .required(label: "kind", of: .asString(of: .first(of: .literal(.string("image"))))),
             "url": .required(label: "url", of: .asURL(label: "url", of: member("url"))),
             "width": .required(label: "w", of: .asInteger(of: member("w"))),
@@ -153,11 +153,11 @@ struct MutatedProgramTests {
     }()
 
     static let findProgram: Program = {
-        let candidate = Expression.find(
+        let candidate = ExtractionExpression.find(
             in: .input,
             where: .all([.equals(member: "id", to: .param("code")), .oneOf(member: "k", values: [.integer(1), .string("a"), .boolean(true)])]),
             maxDepth: 6)
-        let key = Number.multiply(
+        let key = ExtractionNumber.multiply(
             .orZero(.number(of: .first(of: .member(of: .current, name: "w")))),
             .memberCount(of: .current))
         return Program(languageVersion: 1, parameters: ["code"], output: .required(
