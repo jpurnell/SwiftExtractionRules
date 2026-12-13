@@ -1,0 +1,141 @@
+{"format": 1, "cases": [
+  {
+    "name": "input: a non-null document is yielded as itself",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {"v":{"optional":{"of":{"asString":{"of":{"first":{"of":{"member":{"of":{"input":{}},"name":"a"}}}}}}}}}
+      }
+    },
+    "parameters": {},
+    "input": {"a":"x"},
+    "expected": {"value":{"v":"x"}}
+  },
+  {
+    "name": "input: JSON null is the empty sequence, not a value",
+    "note": "asString of nothing is nothing; a null document yields no item at all.",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {"record":{"v":{"optional":{"of":{"asString":{"of":{"first":{"of":{"input":{}}}}}}}}}}
+    },
+    "parameters": {},
+    "input": null,
+    "expected": {"value":{}}
+  },
+  {
+    "name": "input: a scalar document is a value (and member of it is empty)",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {"v":{"optional":{"of":{"asString":{"of":{"first":{"of":{"member":{"of":{"input":{}},"name":"a"}}}}}}}}}
+      }
+    },
+    "parameters": {},
+    "input": "just a string",
+    "expected": {"value":{}}
+  },
+  {
+    "name": "param: yields the supplied string",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": ["code"],
+      "output": {"record":{"v":{"optional":{"of":{"asString":{"of":{"first":{"of":{"param":"code"}}}}}}}}}
+    },
+    "parameters": {"code":"A1"},
+    "input": {},
+    "expected": {"value":{"v":"A1"}}
+  },
+  {
+    "name": "param: a supplied parameter that is not declared is ignored",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": ["code"],
+      "output": {"record":{"v":{"optional":{"of":{"asString":{"of":{"first":{"of":{"param":"code"}}}}}}}}}
+    },
+    "parameters": {"code":"A1","extra":"zzz"},
+    "input": {},
+    "expected": {"value":{"v":"A1"}}
+  },
+  {
+    "name": "param: a declared parameter that is not supplied is parameterMissing, before the input is read",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": ["code"],
+      "output": {"record":{"v":{"optional":{"of":{"asString":{"of":{"first":{"of":{"param":"code"}}}}}}}}}
+    },
+    "parameters": {},
+    "inputText": "this is not JSON, and is never read",
+    "expected": {"failure":"parameterMissing","label":"code"}
+  },
+  {
+    "name": "param: the first missing parameter in declaration order is the one named",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": ["b","a"],
+      "output": {
+        "record": {"v":{"optional":{"of":{"asString":{"of":{"first":{"of":{"coalesce":[{"param":"b"},{"param":"a"}]}}}}}}}}
+      }
+    },
+    "parameters": {"a":"x"},
+    "input": {},
+    "expected": {"failure":"parameterMissing","label":"b"}
+  },
+  {
+    "name": "literal: a string",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {"record":{"v":{"optional":{"of":{"asString":{"of":{"first":{"of":{"literal":"hi"}}}}}}}}}
+    },
+    "parameters": {},
+    "input": {},
+    "expected": {"value":{"v":"hi"}}
+  },
+  {
+    "name": "literal: an integer, read as an integer",
+    "schema": {"record":{"v":{"optional":"integer"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {"record":{"v":{"optional":{"of":{"asInteger":{"of":{"first":{"of":{"literal":5}}}}}}}}}
+    },
+    "parameters": {},
+    "input": {},
+    "expected": {"value":{"v":5}}
+  },
+  {
+    "name": "literal: a boolean",
+    "schema": {"record":{"v":{"optional":"boolean"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {"record":{"v":{"optional":{"of":{"asBoolean":{"of":{"first":{"of":{"literal":true}}}}}}}}}
+    },
+    "parameters": {},
+    "input": {},
+    "expected": {"value":{"v":true}}
+  },
+  {
+    "name": "literal: a string is not an integer even if it looks like one",
+    "schema": {"record":{"v":"integer"}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {"record":{"v":{"required":{"label":"v","of":{"asInteger":{"of":{"first":{"of":{"literal":"5"}}}}}}}}}
+    },
+    "parameters": {},
+    "input": {},
+    "expected": {"failure":"wrongType","label":"v"}
+  }
+]}

@@ -7,12 +7,34 @@ A bounded, closed extraction language: rules are data that a small interpreter e
 A rule set maps a platform's JSON responses to a fixed-shape record, or to a named failure. It cannot run code,
 cannot contact a host the app did not pin, and cannot use more than the consumer's stated time and memory.
 
-What exists so far is the foundation everything else rests on: a strict, bounded JSON reader, the limits it obeys,
-and the failure vocabulary. The language, validator and evaluator are not built yet.
+What exists so far is the foundation everything else rests on, and the language itself: a strict, bounded JSON reader,
+the limits it obeys, the failure vocabulary, the vocabulary of the language as types (``Program``, ``Expression``,
+``Predicate``, ``Number``), the static semantics, and the validator, ``Extractor``. The evaluator is not built yet;
+<doc:WritingExtractionRules> is its specification, and `Tests/SwiftExtractionRulesTests/Fixtures/Semantics/` is that
+specification as executable cases.
 
 Every limit, fuel included, is chosen by the consumer and never by rules.
 
 ## Topics
+
+### Essentials
+
+- <doc:WritingExtractionRules>
+
+### The language
+
+- ``Program``
+- ``Expression``
+- ``Predicate``
+- ``Number``
+- ``Literal``
+
+### Checking a program
+
+- ``Extractor``
+- ``Schema``
+- ``GoldenCase``
+- ``ExtractedValue``
 
 ### Reading JSON
 

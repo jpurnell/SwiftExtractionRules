@@ -1,0 +1,1593 @@
+{"format": 1, "cases": [
+  {
+    "name": "first: of many is the first in document order",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {"of":{"asString":{"of":{"first":{"of":{"elements":{"of":{"member":{"of":{"input":{}},"name":"xs"}}}}}}}}}
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"xs":["a","b"]},
+    "expected": {"value":{"v":"a"}}
+  },
+  {
+    "name": "first: of nothing is nothing",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {"of":{"asString":{"of":{"first":{"of":{"elements":{"of":{"member":{"of":{"input":{}},"name":"xs"}}}}}}}}}
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"xs":[]},
+    "expected": {"value":{}}
+  },
+  {
+    "name": "filter has: members that are present",
+    "schema": {"record":{"v":{"list":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "list": {
+              "over": {"filter":{"of":{"elements":{"of":{"member":{"of":{"input":{}},"name":"rows"}}}},"where":{"has":"n"}}},
+              "element": {"asString":{"of":{"first":{"of":{"member":{"of":{"current":{}},"name":"id"}}}}}}
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {
+      "rows": [
+        {"id":"a","kind":"x","n":1,"path":"/one/two"},
+        {"id":"b","kind":"y","n":"1","path":"/one"},
+        {"id":"c","kind":2,"n":2,"path":"/two/one"},
+        {"id":"d","kind":"z","path":"/three"}
+      ]
+    },
+    "expected": {"value":{"v":["a","b","c"]}}
+  },
+  {
+    "name": "filter has: a null member does not count",
+    "schema": {"record":{"v":{"list":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "list": {
+              "over": {"filter":{"of":{"elements":{"of":{"member":{"of":{"input":{}},"name":"rows"}}}},"where":{"has":"k"}}},
+              "element": {"asString":{"of":{"first":{"of":{"member":{"of":{"current":{}},"name":"id"}}}}}}
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"rows":[{"id":"a","k":null}]},
+    "expected": {"value":{"v":[]}}
+  },
+  {
+    "name": "filter has: items that are not objects are never kept",
+    "schema": {"record":{"v":{"list":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "list": {
+              "over": {"filter":{"of":{"elements":{"of":{"member":{"of":{"input":{}},"name":"rows"}}}},"where":{"has":"id"}}},
+              "element": {"asString":{"of":{"first":{"of":{"member":{"of":{"current":{}},"name":"id"}}}}}}
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"rows":[{"id":"a"},"id",["id"],3]},
+    "expected": {"value":{"v":["a"]}}
+  },
+  {
+    "name": "filter equals a literal string: no coercion, the number 2 is not the string 2",
+    "schema": {"record":{"v":{"list":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "list": {
+              "over": {
+                "filter": {
+                  "of": {"elements":{"of":{"member":{"of":{"input":{}},"name":"rows"}}}},
+                  "where": {"equals":{"member":"kind","to":{"literal":"2"}}}
+                }
+              },
+              "element": {"asString":{"of":{"first":{"of":{"member":{"of":{"current":{}},"name":"id"}}}}}}
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {
+      "rows": [
+        {"id":"a","kind":"x","n":1,"path":"/one/two"},
+        {"id":"b","kind":"y","n":"1","path":"/one"},
+        {"id":"c","kind":2,"n":2,"path":"/two/one"},
+        {"id":"d","kind":"z","path":"/three"}
+      ]
+    },
+    "expected": {"value":{"v":[]}}
+  },
+  {
+    "name": "filter equals a literal number: the string 1 is not the number 1",
+    "schema": {"record":{"v":{"list":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "list": {
+              "over": {
+                "filter": {
+                  "of": {"elements":{"of":{"member":{"of":{"input":{}},"name":"rows"}}}},
+                  "where": {"equals":{"member":"n","to":{"literal":1}}}
+                }
+              },
+              "element": {"asString":{"of":{"first":{"of":{"member":{"of":{"current":{}},"name":"id"}}}}}}
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {
+      "rows": [
+        {"id":"a","kind":"x","n":1,"path":"/one/two"},
+        {"id":"b","kind":"y","n":"1","path":"/one"},
+        {"id":"c","kind":2,"n":2,"path":"/two/one"},
+        {"id":"d","kind":"z","path":"/three"}
+      ]
+    },
+    "expected": {"value":{"v":["a"]}}
+  },
+  {
+    "name": "filter equals: integer 2 equals the number 2",
+    "schema": {"record":{"v":{"list":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "list": {
+              "over": {
+                "filter": {
+                  "of": {"elements":{"of":{"member":{"of":{"input":{}},"name":"rows"}}}},
+                  "where": {"equals":{"member":"kind","to":{"literal":2}}}
+                }
+              },
+              "element": {"asString":{"of":{"first":{"of":{"member":{"of":{"current":{}},"name":"id"}}}}}}
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {
+      "rows": [
+        {"id":"a","kind":"x","n":1,"path":"/one/two"},
+        {"id":"b","kind":"y","n":"1","path":"/one"},
+        {"id":"c","kind":2,"n":2,"path":"/two/one"},
+        {"id":"d","kind":"z","path":"/three"}
+      ]
+    },
+    "expected": {"value":{"v":["c"]}}
+  },
+  {
+    "name": "filter equals: numbers equal by value, so 2 equals 2.0",
+    "schema": {"record":{"v":{"list":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "list": {
+              "over": {
+                "filter": {
+                  "of": {"elements":{"of":{"member":{"of":{"input":{}},"name":"rows"}}}},
+                  "where": {"equals":{"member":"n","to":{"literal":2}}}
+                }
+              },
+              "element": {"asString":{"of":{"first":{"of":{"member":{"of":{"current":{}},"name":"id"}}}}}}
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"rows":[{"id":"a","n":1},{"id":"c","n":2.0}]},
+    "expected": {"value":{"v":["c"]}}
+  },
+  {
+    "name": "filter equals: strings equal by exact scalars, not canonical equivalence",
+    "schema": {"record":{"v":{"list":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "list": {
+              "over": {
+                "filter": {
+                  "of": {"elements":{"of":{"member":{"of":{"input":{}},"name":"rows"}}}},
+                  "where": {"equals":{"member":"kind","to":{"literal":"é"}}}
+                }
+              },
+              "element": {"asString":{"of":{"first":{"of":{"member":{"of":{"current":{}},"name":"id"}}}}}}
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"rows":[{"id":"a","kind":"é"}]},
+    "expected": {"value":{"v":[]}}
+  },
+  {
+    "name": "filter equals: true equals true and not the string true",
+    "schema": {"record":{"v":{"list":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "list": {
+              "over": {
+                "filter": {
+                  "of": {"elements":{"of":{"member":{"of":{"input":{}},"name":"rows"}}}},
+                  "where": {"equals":{"member":"f","to":{"literal":true}}}
+                }
+              },
+              "element": {"asString":{"of":{"first":{"of":{"member":{"of":{"current":{}},"name":"id"}}}}}}
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"rows":[{"id":"a","f":true},{"id":"b","f":"true"},{"id":"c","f":1}]},
+    "expected": {"value":{"v":["a"]}}
+  },
+  {
+    "name": "filter equals: an empty `to` is false",
+    "schema": {"record":{"v":{"list":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "list": {
+              "over": {
+                "filter": {
+                  "of": {"elements":{"of":{"member":{"of":{"input":{}},"name":"rows"}}}},
+                  "where": {"equals":{"member":"kind","to":{"member":{"of":{"literal":"x"},"name":"zzz"}}}}
+                }
+              },
+              "element": {"asString":{"of":{"first":{"of":{"member":{"of":{"current":{}},"name":"id"}}}}}}
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {
+      "rows": [
+        {"id":"a","kind":"x","n":1,"path":"/one/two"},
+        {"id":"b","kind":"y","n":"1","path":"/one"},
+        {"id":"c","kind":2,"n":2,"path":"/two/one"},
+        {"id":"d","kind":"z","path":"/three"}
+      ]
+    },
+    "expected": {"value":{"v":[]}}
+  },
+  {
+    "name": "filter equals a parameter",
+    "schema": {"record":{"v":{"list":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": ["k"],
+      "output": {
+        "record": {
+          "v": {
+            "list": {
+              "over": {
+                "filter": {
+                  "of": {"elements":{"of":{"member":{"of":{"input":{}},"name":"rows"}}}},
+                  "where": {"equals":{"member":"kind","to":{"param":"k"}}}
+                }
+              },
+              "element": {"asString":{"of":{"first":{"of":{"member":{"of":{"current":{}},"name":"id"}}}}}}
+            }
+          }
+        }
+      }
+    },
+    "parameters": {"k":"y"},
+    "input": {
+      "rows": [
+        {"id":"a","kind":"x","n":1,"path":"/one/two"},
+        {"id":"b","kind":"y","n":"1","path":"/one"},
+        {"id":"c","kind":2,"n":2,"path":"/two/one"},
+        {"id":"d","kind":"z","path":"/three"}
+      ]
+    },
+    "expected": {"value":{"v":["b"]}}
+  },
+  {
+    "name": "filter oneOf: any listed literal, by type",
+    "schema": {"record":{"v":{"list":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "list": {
+              "over": {
+                "filter": {
+                  "of": {"elements":{"of":{"member":{"of":{"input":{}},"name":"rows"}}}},
+                  "where": {"oneOf":{"member":"kind","values":["y",2]}}
+                }
+              },
+              "element": {"asString":{"of":{"first":{"of":{"member":{"of":{"current":{}},"name":"id"}}}}}}
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {
+      "rows": [
+        {"id":"a","kind":"x","n":1,"path":"/one/two"},
+        {"id":"b","kind":"y","n":"1","path":"/one"},
+        {"id":"c","kind":2,"n":2,"path":"/two/one"},
+        {"id":"d","kind":"z","path":"/three"}
+      ]
+    },
+    "expected": {"value":{"v":["b","c"]}}
+  },
+  {
+    "name": "filter oneOf: a string never matches a number",
+    "schema": {"record":{"v":{"list":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "list": {
+              "over": {
+                "filter": {
+                  "of": {"elements":{"of":{"member":{"of":{"input":{}},"name":"rows"}}}},
+                  "where": {"oneOf":{"member":"n","values":[1]}}
+                }
+              },
+              "element": {"asString":{"of":{"first":{"of":{"member":{"of":{"current":{}},"name":"id"}}}}}}
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {
+      "rows": [
+        {"id":"a","kind":"x","n":1,"path":"/one/two"},
+        {"id":"b","kind":"y","n":"1","path":"/one"},
+        {"id":"c","kind":2,"n":2,"path":"/two/one"},
+        {"id":"d","kind":"z","path":"/three"}
+      ]
+    },
+    "expected": {"value":{"v":["a"]}}
+  },
+  {
+    "name": "filter startsWith: prefix of a string member",
+    "schema": {"record":{"v":{"list":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "list": {
+              "over": {
+                "filter": {
+                  "of": {"elements":{"of":{"member":{"of":{"input":{}},"name":"rows"}}}},
+                  "where": {"startsWith":{"member":"path","prefix":"/one"}}
+                }
+              },
+              "element": {"asString":{"of":{"first":{"of":{"member":{"of":{"current":{}},"name":"id"}}}}}}
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {
+      "rows": [
+        {"id":"a","kind":"x","n":1,"path":"/one/two"},
+        {"id":"b","kind":"y","n":"1","path":"/one"},
+        {"id":"c","kind":2,"n":2,"path":"/two/one"},
+        {"id":"d","kind":"z","path":"/three"}
+      ]
+    },
+    "expected": {"value":{"v":["a","b"]}}
+  },
+  {
+    "name": "filter startsWith: a non-string member is false",
+    "schema": {"record":{"v":{"list":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "list": {
+              "over": {
+                "filter": {
+                  "of": {"elements":{"of":{"member":{"of":{"input":{}},"name":"rows"}}}},
+                  "where": {"startsWith":{"member":"kind","prefix":"2"}}
+                }
+              },
+              "element": {"asString":{"of":{"first":{"of":{"member":{"of":{"current":{}},"name":"id"}}}}}}
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {
+      "rows": [
+        {"id":"a","kind":"x","n":1,"path":"/one/two"},
+        {"id":"b","kind":"y","n":"1","path":"/one"},
+        {"id":"c","kind":2,"n":2,"path":"/two/one"},
+        {"id":"d","kind":"z","path":"/three"}
+      ]
+    },
+    "expected": {"value":{"v":[]}}
+  },
+  {
+    "name": "filter startsWith: case sensitive",
+    "schema": {"record":{"v":{"list":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "list": {
+              "over": {
+                "filter": {
+                  "of": {"elements":{"of":{"member":{"of":{"input":{}},"name":"rows"}}}},
+                  "where": {"startsWith":{"member":"path","prefix":"/ONE"}}
+                }
+              },
+              "element": {"asString":{"of":{"first":{"of":{"member":{"of":{"current":{}},"name":"id"}}}}}}
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {
+      "rows": [
+        {"id":"a","kind":"x","n":1,"path":"/one/two"},
+        {"id":"b","kind":"y","n":"1","path":"/one"},
+        {"id":"c","kind":2,"n":2,"path":"/two/one"},
+        {"id":"d","kind":"z","path":"/three"}
+      ]
+    },
+    "expected": {"value":{"v":[]}}
+  },
+  {
+    "name": "filter contains: substring of a string member",
+    "schema": {"record":{"v":{"list":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "list": {
+              "over": {
+                "filter": {
+                  "of": {"elements":{"of":{"member":{"of":{"input":{}},"name":"rows"}}}},
+                  "where": {"contains":{"member":"path","text":"one"}}
+                }
+              },
+              "element": {"asString":{"of":{"first":{"of":{"member":{"of":{"current":{}},"name":"id"}}}}}}
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {
+      "rows": [
+        {"id":"a","kind":"x","n":1,"path":"/one/two"},
+        {"id":"b","kind":"y","n":"1","path":"/one"},
+        {"id":"c","kind":2,"n":2,"path":"/two/one"},
+        {"id":"d","kind":"z","path":"/three"}
+      ]
+    },
+    "expected": {"value":{"v":["a","b","c"]}}
+  },
+  {
+    "name": "filter contains: no normalisation, so e + combining accent is not the precomposed letter",
+    "schema": {"record":{"v":{"list":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "list": {
+              "over": {
+                "filter": {
+                  "of": {"elements":{"of":{"member":{"of":{"input":{}},"name":"rows"}}}},
+                  "where": {"contains":{"member":"kind","text":"é"}}
+                }
+              },
+              "element": {"asString":{"of":{"first":{"of":{"member":{"of":{"current":{}},"name":"id"}}}}}}
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"rows":[{"id":"a","kind":"café"}]},
+    "expected": {"value":{"v":[]}}
+  },
+  {
+    "name": "filter any: at least one holds",
+    "schema": {"record":{"v":{"list":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "list": {
+              "over": {
+                "filter": {
+                  "of": {"elements":{"of":{"member":{"of":{"input":{}},"name":"rows"}}}},
+                  "where": {"any":[{"has":"path"},{"equals":{"member":"id","to":{"literal":"zzz"}}}]}
+                }
+              },
+              "element": {"asString":{"of":{"first":{"of":{"member":{"of":{"current":{}},"name":"id"}}}}}}
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {
+      "rows": [
+        {"id":"a","kind":"x","n":1,"path":"/one/two"},
+        {"id":"b","kind":"y","n":"1","path":"/one"},
+        {"id":"c","kind":2,"n":2,"path":"/two/one"},
+        {"id":"d","kind":"z","path":"/three"}
+      ]
+    },
+    "expected": {"value":{"v":["a","b","c","d"]}}
+  },
+  {
+    "name": "filter any: stops at the first that holds and does not evaluate the rest",
+    "schema": {"record":{"v":{"list":"string"}}},
+    "signals": ["boom"],
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "list": {
+              "over": {
+                "filter": {
+                  "of": {"elements":{"of":{"member":{"of":{"input":{}},"name":"rows"}}}},
+                  "where": {"any":[{"has":"id"},{"equals":{"member":"id","to":{"signal":"boom"}}}]}
+                }
+              },
+              "element": {"asString":{"of":{"first":{"of":{"member":{"of":{"current":{}},"name":"id"}}}}}}
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {
+      "rows": [
+        {"id":"a","kind":"x","n":1,"path":"/one/two"},
+        {"id":"b","kind":"y","n":"1","path":"/one"},
+        {"id":"c","kind":2,"n":2,"path":"/two/one"},
+        {"id":"d","kind":"z","path":"/three"}
+      ]
+    },
+    "expected": {"value":{"v":["a","b","c","d"]}}
+  },
+  {
+    "name": "filter all: every one holds",
+    "schema": {"record":{"v":{"list":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "list": {
+              "over": {
+                "filter": {
+                  "of": {"elements":{"of":{"member":{"of":{"input":{}},"name":"rows"}}}},
+                  "where": {"all":[{"has":"n"},{"startsWith":{"member":"path","prefix":"/one"}}]}
+                }
+              },
+              "element": {"asString":{"of":{"first":{"of":{"member":{"of":{"current":{}},"name":"id"}}}}}}
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {
+      "rows": [
+        {"id":"a","kind":"x","n":1,"path":"/one/two"},
+        {"id":"b","kind":"y","n":"1","path":"/one"},
+        {"id":"c","kind":2,"n":2,"path":"/two/one"},
+        {"id":"d","kind":"z","path":"/three"}
+      ]
+    },
+    "expected": {"value":{"v":["a","b"]}}
+  },
+  {
+    "name": "filter all: stops at the first that fails and does not evaluate the rest",
+    "schema": {"record":{"v":{"list":"string"}}},
+    "signals": ["boom"],
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "list": {
+              "over": {
+                "filter": {
+                  "of": {"elements":{"of":{"member":{"of":{"input":{}},"name":"rows"}}}},
+                  "where": {"all":[{"has":"zzz"},{"equals":{"member":"id","to":{"signal":"boom"}}}]}
+                }
+              },
+              "element": {"asString":{"of":{"first":{"of":{"member":{"of":{"current":{}},"name":"id"}}}}}}
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {
+      "rows": [
+        {"id":"a","kind":"x","n":1,"path":"/one/two"},
+        {"id":"b","kind":"y","n":"1","path":"/one"},
+        {"id":"c","kind":2,"n":2,"path":"/two/one"},
+        {"id":"d","kind":"z","path":"/three"}
+      ]
+    },
+    "expected": {"value":{"v":[]}}
+  },
+  {
+    "name": "filter all: the second condition cuts the first",
+    "schema": {"record":{"v":{"list":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "list": {
+              "over": {
+                "filter": {
+                  "of": {"elements":{"of":{"member":{"of":{"input":{}},"name":"rows"}}}},
+                  "where": {"all":[{"oneOf":{"member":"kind","values":["x","y","z"]}},{"has":"n"}]}
+                }
+              },
+              "element": {"asString":{"of":{"first":{"of":{"member":{"of":{"current":{}},"name":"id"}}}}}}
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {
+      "rows": [
+        {"id":"a","kind":"x","n":1,"path":"/one/two"},
+        {"id":"b","kind":"y","n":"1","path":"/one"},
+        {"id":"c","kind":2,"n":2,"path":"/two/one"},
+        {"id":"d","kind":"z","path":"/three"}
+      ]
+    },
+    "expected": {"value":{"v":["a","b"]}}
+  },
+  {
+    "name": "maxBy: the largest key wins (640x480 = 307200 < 1280x960 = 1228800)",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asString": {
+                  "of": {
+                    "first": {
+                      "of": {
+                        "member": {
+                          "of": {
+                            "maxBy": {
+                              "of": {"elements":{"of":{"member":{"of":{"input":{}},"name":"b"}}}},
+                              "key": {
+                                "multiply": {
+                                  "a": {
+                                    "orZero": {
+                                      "of": {"number":{"of":{"first":{"of":{"member":{"of":{"current":{}},"name":"w"}}}}}}
+                                    }
+                                  },
+                                  "b": {
+                                    "orZero": {
+                                      "of": {"number":{"of":{"first":{"of":{"member":{"of":{"current":{}},"name":"h"}}}}}}
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "name": "id"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"b":[{"id":"a","w":640,"h":480},{"id":"b","w":1280,"h":960}]},
+    "expected": {"value":{"v":"b"}}
+  },
+  {
+    "name": "maxBy: the largest wins wherever it is",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asString": {
+                  "of": {
+                    "first": {
+                      "of": {
+                        "member": {
+                          "of": {
+                            "maxBy": {
+                              "of": {"elements":{"of":{"member":{"of":{"input":{}},"name":"b"}}}},
+                              "key": {
+                                "multiply": {
+                                  "a": {
+                                    "orZero": {
+                                      "of": {"number":{"of":{"first":{"of":{"member":{"of":{"current":{}},"name":"w"}}}}}}
+                                    }
+                                  },
+                                  "b": {
+                                    "orZero": {
+                                      "of": {"number":{"of":{"first":{"of":{"member":{"of":{"current":{}},"name":"h"}}}}}}
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "name": "id"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"b":[{"id":"b","w":1280,"h":960},{"id":"a","w":640,"h":480}]},
+    "expected": {"value":{"v":"b"}}
+  },
+  {
+    "name": "maxBy: ties go to the earliest",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asString": {
+                  "of": {
+                    "first": {
+                      "of": {
+                        "member": {
+                          "of": {
+                            "maxBy": {
+                              "of": {"elements":{"of":{"member":{"of":{"input":{}},"name":"b"}}}},
+                              "key": {
+                                "multiply": {
+                                  "a": {
+                                    "orZero": {
+                                      "of": {"number":{"of":{"first":{"of":{"member":{"of":{"current":{}},"name":"w"}}}}}}
+                                    }
+                                  },
+                                  "b": {
+                                    "orZero": {
+                                      "of": {"number":{"of":{"first":{"of":{"member":{"of":{"current":{}},"name":"h"}}}}}}
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "name": "id"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"b":[{"id":"a","w":100,"h":100},{"id":"b","w":100,"h":100},{"id":"c","w":100,"h":100}]},
+    "expected": {"value":{"v":"a"}}
+  },
+  {
+    "name": "maxBy: ties among the largest go to the earliest of them",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asString": {
+                  "of": {
+                    "first": {
+                      "of": {
+                        "member": {
+                          "of": {
+                            "maxBy": {
+                              "of": {"elements":{"of":{"member":{"of":{"input":{}},"name":"b"}}}},
+                              "key": {
+                                "multiply": {
+                                  "a": {
+                                    "orZero": {
+                                      "of": {"number":{"of":{"first":{"of":{"member":{"of":{"current":{}},"name":"w"}}}}}}
+                                    }
+                                  },
+                                  "b": {
+                                    "orZero": {
+                                      "of": {"number":{"of":{"first":{"of":{"member":{"of":{"current":{}},"name":"h"}}}}}}
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "name": "id"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"b":[{"id":"a","w":1,"h":1},{"id":"b","w":2,"h":2},{"id":"c","w":2,"h":2}]},
+    "expected": {"value":{"v":"b"}}
+  },
+  {
+    "name": "maxBy: an element with no key is skipped",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asString": {
+                  "of": {
+                    "first": {
+                      "of": {
+                        "member": {
+                          "of": {
+                            "maxBy": {
+                              "of": {"elements":{"of":{"member":{"of":{"input":{}},"name":"b"}}}},
+                              "key": {
+                                "multiply": {
+                                  "a": {"number":{"of":{"first":{"of":{"member":{"of":{"current":{}},"name":"w"}}}}}},
+                                  "b": {"number":{"of":{"first":{"of":{"member":{"of":{"current":{}},"name":"h"}}}}}}
+                                }
+                              }
+                            }
+                          },
+                          "name": "id"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"b":[{"id":"a"},{"id":"b","w":3,"h":4}]},
+    "expected": {"value":{"v":"b"}}
+  },
+  {
+    "name": "maxBy: when no element has a key the result is empty",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asString": {
+                  "of": {
+                    "first": {
+                      "of": {
+                        "member": {
+                          "of": {
+                            "maxBy": {
+                              "of": {"elements":{"of":{"member":{"of":{"input":{}},"name":"b"}}}},
+                              "key": {
+                                "multiply": {
+                                  "a": {"number":{"of":{"first":{"of":{"member":{"of":{"current":{}},"name":"w"}}}}}},
+                                  "b": {"number":{"of":{"first":{"of":{"member":{"of":{"current":{}},"name":"h"}}}}}}
+                                }
+                              }
+                            }
+                          },
+                          "name": "id"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"b":[{"id":"a"},{"id":"b"}]},
+    "expected": {"value":{}}
+  },
+  {
+    "name": "maxBy: orZero gives every element key 0, so the first wins",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asString": {
+                  "of": {
+                    "first": {
+                      "of": {
+                        "member": {
+                          "of": {
+                            "maxBy": {
+                              "of": {"elements":{"of":{"member":{"of":{"input":{}},"name":"b"}}}},
+                              "key": {
+                                "multiply": {
+                                  "a": {
+                                    "orZero": {
+                                      "of": {"number":{"of":{"first":{"of":{"member":{"of":{"current":{}},"name":"w"}}}}}}
+                                    }
+                                  },
+                                  "b": {
+                                    "orZero": {
+                                      "of": {"number":{"of":{"first":{"of":{"member":{"of":{"current":{}},"name":"h"}}}}}}
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "name": "id"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"b":[{"id":"a"},{"id":"b"}]},
+    "expected": {"value":{"v":"a"}}
+  },
+  {
+    "name": "maxBy: an empty input is empty",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asString": {
+                  "of": {
+                    "first": {
+                      "of": {
+                        "member": {
+                          "of": {
+                            "maxBy": {
+                              "of": {"elements":{"of":{"member":{"of":{"input":{}},"name":"b"}}}},
+                              "key": {
+                                "multiply": {
+                                  "a": {"number":{"of":{"first":{"of":{"member":{"of":{"current":{}},"name":"w"}}}}}},
+                                  "b": {"number":{"of":{"first":{"of":{"member":{"of":{"current":{}},"name":"h"}}}}}}
+                                }
+                              }
+                            }
+                          },
+                          "name": "id"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"b":[]},
+    "expected": {"value":{}}
+  },
+  {
+    "name": "maxBy: a non-integer number has no key (1.5 is not an integer literal)",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asString": {
+                  "of": {
+                    "first": {
+                      "of": {
+                        "member": {
+                          "of": {
+                            "maxBy": {
+                              "of": {"elements":{"of":{"member":{"of":{"input":{}},"name":"b"}}}},
+                              "key": {
+                                "multiply": {
+                                  "a": {"number":{"of":{"first":{"of":{"member":{"of":{"current":{}},"name":"w"}}}}}},
+                                  "b": {"number":{"of":{"first":{"of":{"member":{"of":{"current":{}},"name":"h"}}}}}}
+                                }
+                              }
+                            }
+                          },
+                          "name": "id"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"b":[{"id":"a","w":1.5,"h":2},{"id":"b","w":3,"h":4}]},
+    "expected": {"value":{"v":"b"}}
+  },
+  {
+    "name": "maxBy: 1080.0 is not an integer literal, so it has no key",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asString": {
+                  "of": {
+                    "first": {
+                      "of": {
+                        "member": {
+                          "of": {
+                            "maxBy": {
+                              "of": {"elements":{"of":{"member":{"of":{"input":{}},"name":"b"}}}},
+                              "key": {
+                                "multiply": {
+                                  "a": {"number":{"of":{"first":{"of":{"member":{"of":{"current":{}},"name":"w"}}}}}},
+                                  "b": {"number":{"of":{"first":{"of":{"member":{"of":{"current":{}},"name":"h"}}}}}}
+                                }
+                              }
+                            }
+                          },
+                          "name": "id"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"b":[{"id":"a","w":1080.0,"h":2},{"id":"b","w":3,"h":4}]},
+    "expected": {"value":{"v":"b"}}
+  },
+  {
+    "name": "maxBy: a numeric string has no key; strings are never parsed",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asString": {
+                  "of": {
+                    "first": {
+                      "of": {
+                        "member": {
+                          "of": {
+                            "maxBy": {
+                              "of": {"elements":{"of":{"member":{"of":{"input":{}},"name":"b"}}}},
+                              "key": {
+                                "multiply": {
+                                  "a": {"number":{"of":{"first":{"of":{"member":{"of":{"current":{}},"name":"w"}}}}}},
+                                  "b": {"number":{"of":{"first":{"of":{"member":{"of":{"current":{}},"name":"h"}}}}}}
+                                }
+                              }
+                            }
+                          },
+                          "name": "id"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"b":[{"id":"a","w":"640","h":480},{"id":"b","w":3,"h":4}]},
+    "expected": {"value":{"v":"b"}}
+  },
+  {
+    "name": "maxBy: keys may be negative, and -2 is larger than -5",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asString": {
+                  "of": {
+                    "first": {
+                      "of": {
+                        "member": {
+                          "of": {
+                            "maxBy": {
+                              "of": {"elements":{"of":{"member":{"of":{"input":{}},"name":"b"}}}},
+                              "key": {
+                                "multiply": {
+                                  "a": {
+                                    "orZero": {
+                                      "of": {"number":{"of":{"first":{"of":{"member":{"of":{"current":{}},"name":"w"}}}}}}
+                                    }
+                                  },
+                                  "b": {
+                                    "orZero": {
+                                      "of": {"number":{"of":{"first":{"of":{"member":{"of":{"current":{}},"name":"h"}}}}}}
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "name": "id"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"b":[{"id":"a","w":-5,"h":1},{"id":"b","w":-2,"h":1}]},
+    "expected": {"value":{"v":"b"}}
+  },
+  {
+    "name": "maxBy: multiply overflow (2^62 * 2 = 2^63 > Int.max) is no key, so that element is skipped",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asString": {
+                  "of": {
+                    "first": {
+                      "of": {
+                        "member": {
+                          "of": {
+                            "maxBy": {
+                              "of": {"elements":{"of":{"member":{"of":{"input":{}},"name":"b"}}}},
+                              "key": {
+                                "multiply": {
+                                  "a": {"number":{"of":{"first":{"of":{"member":{"of":{"current":{}},"name":"w"}}}}}},
+                                  "b": {"number":{"of":{"first":{"of":{"member":{"of":{"current":{}},"name":"h"}}}}}}
+                                }
+                              }
+                            }
+                          },
+                          "name": "id"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"b":[{"id":"big","w":4611686018427387904,"h":2},{"id":"small","w":3,"h":3}]},
+    "expected": {"value":{"v":"small"}}
+  },
+  {
+    "name": "maxBy: 3037000499^2 fits in Int and 3037000500^2 does not, so the larger by value is skipped for overflow",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asString": {
+                  "of": {
+                    "first": {
+                      "of": {
+                        "member": {
+                          "of": {
+                            "maxBy": {
+                              "of": {"elements":{"of":{"member":{"of":{"input":{}},"name":"b"}}}},
+                              "key": {
+                                "multiply": {
+                                  "a": {"number":{"of":{"first":{"of":{"member":{"of":{"current":{}},"name":"w"}}}}}},
+                                  "b": {"number":{"of":{"first":{"of":{"member":{"of":{"current":{}},"name":"h"}}}}}}
+                                }
+                              }
+                            }
+                          },
+                          "name": "id"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"b":[{"id":"fits","w":3037000499,"h":3037000499},{"id":"over","w":3037000500,"h":3037000500}]},
+    "expected": {"value":{"v":"fits"}}
+  },
+  {
+    "name": "maxBy: a product of exactly 2^62 fits, and is larger than 2^62 - 1",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asString": {
+                  "of": {
+                    "first": {
+                      "of": {
+                        "member": {
+                          "of": {
+                            "maxBy": {
+                              "of": {"elements":{"of":{"member":{"of":{"input":{}},"name":"b"}}}},
+                              "key": {
+                                "multiply": {
+                                  "a": {"number":{"of":{"first":{"of":{"member":{"of":{"current":{}},"name":"w"}}}}}},
+                                  "b": {"number":{"of":{"first":{"of":{"member":{"of":{"current":{}},"name":"h"}}}}}}
+                                }
+                              }
+                            }
+                          },
+                          "name": "id"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"b":[{"id":"a","w":4611686018427387904,"h":1},{"id":"b","w":4611686018427387903,"h":1}]},
+    "expected": {"value":{"v":"a"}}
+  },
+  {
+    "name": "maxBy: memberCount counts members, ties to the earliest",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asString": {
+                  "of": {
+                    "first": {
+                      "of": {
+                        "member": {
+                          "of": {
+                            "maxBy": {
+                              "of": {"elements":{"of":{"member":{"of":{"input":{}},"name":"b"}}}},
+                              "key": {"memberCount":{"of":{"current":{}}}}
+                            }
+                          },
+                          "name": "id"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"b":[{"id":"a"},{"id":"b","x":1},{"id":"c","x":2}]},
+    "expected": {"value":{"v":"b"}}
+  },
+  {
+    "name": "maxBy: memberCount counts null-valued members (a has id and n, b has id and x: tie, earliest)",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asString": {
+                  "of": {
+                    "first": {
+                      "of": {
+                        "member": {
+                          "of": {
+                            "maxBy": {
+                              "of": {"elements":{"of":{"member":{"of":{"input":{}},"name":"b"}}}},
+                              "key": {"memberCount":{"of":{"current":{}}}}
+                            }
+                          },
+                          "name": "id"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"b":[{"id":"a","n":null},{"id":"b","x":1}]},
+    "expected": {"value":{"v":"a"}}
+  },
+  {
+    "name": "maxBy: memberCount of something that is not an object is no key",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asString": {
+                  "of": {
+                    "first": {
+                      "of": {
+                        "member": {
+                          "of": {
+                            "maxBy": {
+                              "of": {"elements":{"of":{"member":{"of":{"input":{}},"name":"b"}}}},
+                              "key": {"memberCount":{"of":{"current":{}}}}
+                            }
+                          },
+                          "name": "id"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"b":[[1,2,3],"string",{"id":"o"}]},
+    "expected": {"value":{"v":"o"}}
+  },
+  {
+    "name": "maxBy: the result is the element itself, usable by further navigation",
+    "schema": {"record":{"v":{"list":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "list": {
+              "over": {
+                "elements": {
+                  "of": {
+                    "member": {
+                      "of": {
+                        "maxBy": {
+                          "of": {"elements":{"of":{"member":{"of":{"input":{}},"name":"b"}}}},
+                          "key": {
+                            "multiply": {
+                              "a": {
+                                "orZero": {"of":{"number":{"of":{"first":{"of":{"member":{"of":{"current":{}},"name":"w"}}}}}}}
+                              },
+                              "b": {
+                                "orZero": {"of":{"number":{"of":{"first":{"of":{"member":{"of":{"current":{}},"name":"h"}}}}}}}
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "name": "tags"
+                    }
+                  }
+                }
+              },
+              "element": {"asString":{"of":{"current":{}}}}
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"b":[{"w":1,"h":1,"tags":["p"]},{"w":2,"h":2,"tags":["x","y"]}]},
+    "expected": {"value":{"v":["x","y"]}}
+  }
+]}

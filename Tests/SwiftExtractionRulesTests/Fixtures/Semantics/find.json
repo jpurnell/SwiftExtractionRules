@@ -1,0 +1,197 @@
+{"format": 1, "cases": [
+  {
+    "name": "find: pre-order, includes the starting object, outer before inner, document order",
+    "schema": {"record":{"v":{"list":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "list": {
+              "over": {"find":{"in":{"input":{}},"where":{"has":"tag"},"maxDepth":10}},
+              "element": {"asString":{"of":{"first":{"of":{"member":{"of":{"current":{}},"name":"tag"}}}}}}
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"tag":"root","kids":[{"tag":"a","sub":{"tag":"a1"}},{"tag":"b"}]},
+    "expected": {"value":{"v":["root","a","a1","b"]}}
+  },
+  {
+    "name": "find: maxDepth 3 reaches a.sub (depth 3)",
+    "schema": {"record":{"v":{"list":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "list": {
+              "over": {"find":{"in":{"input":{}},"where":{"has":"tag"},"maxDepth":3}},
+              "element": {"asString":{"of":{"first":{"of":{"member":{"of":{"current":{}},"name":"tag"}}}}}}
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"tag":"root","kids":[{"tag":"a","sub":{"tag":"a1"}},{"tag":"b"}]},
+    "expected": {"value":{"v":["root","a","a1","b"]}}
+  },
+  {
+    "name": "find: maxDepth 2 does not visit a.sub (depth 3), so a1 is not found",
+    "schema": {"record":{"v":{"list":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "list": {
+              "over": {"find":{"in":{"input":{}},"where":{"has":"tag"},"maxDepth":2}},
+              "element": {"asString":{"of":{"first":{"of":{"member":{"of":{"current":{}},"name":"tag"}}}}}}
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"tag":"root","kids":[{"tag":"a","sub":{"tag":"a1"}},{"tag":"b"}]},
+    "expected": {"value":{"v":["root","a","b"]}}
+  },
+  {
+    "name": "find: maxDepth 1 visits only the root and the kids array, so only the root is found",
+    "schema": {"record":{"v":{"list":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "list": {
+              "over": {"find":{"in":{"input":{}},"where":{"has":"tag"},"maxDepth":1}},
+              "element": {"asString":{"of":{"first":{"of":{"member":{"of":{"current":{}},"name":"tag"}}}}}}
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"tag":"root","kids":[{"tag":"a","sub":{"tag":"a1"}},{"tag":"b"}]},
+    "expected": {"value":{"v":["root"]}}
+  },
+  {
+    "name": "find: a starting node that is an array is traversed but cannot match",
+    "schema": {"record":{"v":{"list":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "list": {
+              "over": {"find":{"in":{"input":{}},"where":{"has":"tag"},"maxDepth":5}},
+              "element": {"asString":{"of":{"first":{"of":{"member":{"of":{"current":{}},"name":"tag"}}}}}}
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": [{"tag":"x"},{"n":1},[{"tag":"y"}]],
+    "expected": {"value":{"v":["x","y"]}}
+  },
+  {
+    "name": "find: no match gives the empty list",
+    "schema": {"record":{"v":{"list":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "list": {
+              "over": {"find":{"in":{"input":{}},"where":{"has":"zzz"},"maxDepth":5}},
+              "element": {"asString":{"of":{"first":{"of":{"member":{"of":{"current":{}},"name":"tag"}}}}}}
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"tag":"root","kids":[{"tag":"a","sub":{"tag":"a1"}},{"tag":"b"}]},
+    "expected": {"value":{"v":[]}}
+  },
+  {
+    "name": "find: strings are not searched, so JSON inside a string is not found",
+    "schema": {"record":{"v":{"list":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "list": {
+              "over": {"find":{"in":{"input":{}},"where":{"has":"tag"},"maxDepth":5}},
+              "element": {"asString":{"of":{"first":{"of":{"member":{"of":{"current":{}},"name":"tag"}}}}}}
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"blob":"{\"tag\":\"hidden\"}"},
+    "expected": {"value":{"v":[]}}
+  },
+  {
+    "name": "find: equals against a parameter",
+    "schema": {"record":{"v":{"list":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": ["code"],
+      "output": {
+        "record": {
+          "v": {
+            "list": {
+              "over": {"find":{"in":{"input":{}},"where":{"equals":{"member":"id","to":{"param":"code"}}},"maxDepth":5}},
+              "element": {"asString":{"of":{"first":{"of":{"member":{"of":{"current":{}},"name":"name"}}}}}}
+            }
+          }
+        }
+      }
+    },
+    "parameters": {"code":"B"},
+    "input": {"items":[{"id":"A","name":"first"},{"id":"B","name":"second"},{"id":"C","name":"third"}]},
+    "expected": {"value":{"v":["second"]}}
+  },
+  {
+    "name": "find: over a sequence searches each starting item in order",
+    "schema": {"record":{"v":{"list":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "list": {
+              "over": {
+                "find": {
+                  "in": {"elements":{"of":{"member":{"of":{"input":{}},"name":"docs"}}}},
+                  "where": {"has":"tag"},
+                  "maxDepth": 4
+                }
+              },
+              "element": {"asString":{"of":{"first":{"of":{"member":{"of":{"current":{}},"name":"tag"}}}}}}
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"docs":[{"tag":"a"},{"x":{"tag":"b"}},{"y":[{"tag":"c"}]}]},
+    "expected": {"value":{"v":["a","b","c"]}}
+  }
+]}

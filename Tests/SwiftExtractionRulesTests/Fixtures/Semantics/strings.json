@@ -1,0 +1,1095 @@
+{"format": 1, "cases": [
+  {
+    "name": "parseJSON: a JSON document inside a string",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asString": {
+                  "of": {
+                    "first": {"of":{"member":{"of":{"parseJSON":{"of":{"member":{"of":{"input":{}},"name":"s"}}}},"name":"a"}}}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"s":"{\"a\":\"x\"}"},
+    "expected": {"value":{"v":"x"}}
+  },
+  {
+    "name": "parseJSON: a value that is not a string is skipped",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asString": {
+                  "of": {
+                    "first": {"of":{"member":{"of":{"parseJSON":{"of":{"member":{"of":{"input":{}},"name":"s"}}}},"name":"a"}}}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"s":{"a":"x"}},
+    "expected": {"value":{}}
+  },
+  {
+    "name": "parseJSON: malformed inner text is absent, not a failure",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asString": {
+                  "of": {
+                    "first": {"of":{"member":{"of":{"parseJSON":{"of":{"member":{"of":{"input":{}},"name":"s"}}}},"name":"a"}}}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"s":"{\"a\":"},
+    "expected": {"value":{}}
+  },
+  {
+    "name": "parseJSON: malformed inner text lets a fallback run",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asString": {
+                  "of": {
+                    "first": {
+                      "of": {
+                        "coalesce": [
+                          {"member":{"of":{"parseJSON":{"of":{"member":{"of":{"input":{}},"name":"s"}}}},"name":"a"}},
+                          {"member":{"of":{"input":{}},"name":"b"}}
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"s":"{oops","b":"B"},
+    "expected": {"value":{"v":"B"}}
+  },
+  {
+    "name": "parseJSON: malformed inner text under required is missing, with the rule's label",
+    "schema": {"record":{"v":"string"}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "required": {
+              "label": "post data",
+              "of": {
+                "asString": {
+                  "of": {
+                    "first": {"of":{"member":{"of":{"parseJSON":{"of":{"member":{"of":{"input":{}},"name":"s"}}}},"name":"a"}}}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"s":"{\"a\":"},
+    "expected": {"failure":"missing","label":"post data"}
+  },
+  {
+    "name": "parseJSON: the text 'null' is no value",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {"of":{"asString":{"of":{"first":{"of":{"parseJSON":{"of":{"member":{"of":{"input":{}},"name":"s"}}}}}}}}}
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"s":"null"},
+    "expected": {"value":{}}
+  },
+  {
+    "name": "parseJSON: a scalar document is a value (the string '5' parses to the number 5)",
+    "schema": {"record":{"v":{"optional":"integer"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {"asInteger":{"of":{"first":{"of":{"parseJSON":{"of":{"member":{"of":{"input":{}},"name":"s"}}}}}}}}
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"s":"5"},
+    "expected": {"value":{"v":5}}
+  },
+  {
+    "name": "parseJSON: repeated names inside parsed text are last-wins",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asString": {
+                  "of": {
+                    "first": {"of":{"member":{"of":{"parseJSON":{"of":{"member":{"of":{"input":{}},"name":"s"}}}},"name":"a"}}}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"s":"{\"a\":\"first\",\"a\":\"last\"}"},
+    "expected": {"value":{"v":"last"}}
+  },
+  {
+    "name": "parseJSON: twice, JSON in a string in a string, is within the default of two expansions",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asString": {
+                  "of": {
+                    "first": {
+                      "of": {
+                        "member": {
+                          "of": {
+                            "parseJSON": {
+                              "of": {
+                                "member": {"of":{"parseJSON":{"of":{"member":{"of":{"input":{}},"name":"s"}}}},"name":"t"}
+                              }
+                            }
+                          },
+                          "name": "k"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"s":"{\"t\":\"{\\\"k\\\":\\\"deep\\\"}\"}"},
+    "expected": {"value":{"v":"deep"}}
+  },
+  {
+    "name": "parseJSON: a third nested expansion is inputTooLarge",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asString": {
+                  "of": {
+                    "first": {
+                      "of": {
+                        "member": {
+                          "of": {
+                            "parseJSON": {
+                              "of": {
+                                "member": {
+                                  "of": {
+                                    "parseJSON": {
+                                      "of": {
+                                        "member": {
+                                          "of": {"parseJSON":{"of":{"member":{"of":{"input":{}},"name":"s"}}}},
+                                          "name": "u"
+                                        }
+                                      }
+                                    }
+                                  },
+                                  "name": "t"
+                                }
+                              }
+                            }
+                          },
+                          "name": "k"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"s":"{\"u\":\"{\\\"t\\\":\\\"{\\\\\\\"k\\\\\\\":\\\\\\\"deep\\\\\\\"}\\\"}\"}"},
+    "expected": {"failure":"inputTooLarge"}
+  },
+  {
+    "name": "parseJSON: with parseExpansions 1 a second expansion is inputTooLarge",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "limits": {"parseExpansions":1},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asString": {
+                  "of": {
+                    "first": {
+                      "of": {
+                        "member": {
+                          "of": {
+                            "parseJSON": {
+                              "of": {
+                                "member": {"of":{"parseJSON":{"of":{"member":{"of":{"input":{}},"name":"s"}}}},"name":"t"}
+                              }
+                            }
+                          },
+                          "name": "k"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"s":"{\"t\":\"{\\\"k\\\":\\\"deep\\\"}\"}"},
+    "expected": {"failure":"inputTooLarge"}
+  },
+  {
+    "name": "parseJSON: with parseExpansions 0 no expansion is allowed",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "limits": {"parseExpansions":0},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asString": {
+                  "of": {
+                    "first": {"of":{"member":{"of":{"parseJSON":{"of":{"member":{"of":{"input":{}},"name":"s"}}}},"name":"a"}}}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"s":"{\"a\":\"x\"}"},
+    "expected": {"failure":"inputTooLarge"}
+  },
+  {
+    "name": "parseJSON: the inner document obeys the depth limit (4 deep with jsonDepth 3)",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "limits": {"jsonDepth":3},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {"of":{"asString":{"of":{"first":{"of":{"parseJSON":{"of":{"member":{"of":{"input":{}},"name":"s"}}}}}}}}}
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"s":"[[[[1]]]]"},
+    "expected": {"failure":"inputTooLarge"}
+  },
+  {
+    "name": "parseJSON: the inner document at exactly the depth limit is read",
+    "note": "The outer input {\"s\":...} is 1 deep; the inner [[[1]]] is 3 deep.",
+    "schema": {"record":{"v":{"optional":"integer"}}},
+    "limits": {"jsonDepth":3},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asInteger": {
+                  "of": {
+                    "first": {
+                      "of": {
+                        "first": {
+                          "of": {
+                            "elements": {
+                              "of": {
+                                "first": {
+                                  "of": {
+                                    "elements": {
+                                      "of": {
+                                        "first": {
+                                          "of": {
+                                            "elements": {"of":{"parseJSON":{"of":{"member":{"of":{"input":{}},"name":"s"}}}}}
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"s":"[[[1]]]"},
+    "expected": {"value":{"v":1}}
+  },
+  {
+    "name": "stringAfterKey: the string literal after \"key\" and a colon, unescaped",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asString": {
+                  "of": {"first":{"of":{"stringAfterKey":{"in":{"member":{"of":{"input":{}},"name":"t"}},"key":"payload"}}}}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"t":"var data = {\"id\": \"x\", \"payload\": \"{\\\"id\\\":\\\"A1\\\"}\"};"},
+    "expected": {"value":{"v":"{\"id\":\"A1\"}"}}
+  },
+  {
+    "name": "stringAfterKey: whitespace (space, tab, newline, carriage return) is allowed around the colon",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asString": {"of":{"first":{"of":{"stringAfterKey":{"in":{"member":{"of":{"input":{}},"name":"t"}},"key":"k"}}}}}
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"t":"\"k\"  \t:\r\n  \"v\""},
+    "expected": {"value":{"v":"v"}}
+  },
+  {
+    "name": "stringAfterKey: no whitespace is also fine",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asString": {"of":{"first":{"of":{"stringAfterKey":{"in":{"member":{"of":{"input":{}},"name":"t"}},"key":"k"}}}}}
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"t":"\"k\":\"v\""},
+    "expected": {"value":{"v":"v"}}
+  },
+  {
+    "name": "stringAfterKey: a colon is required",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asString": {"of":{"first":{"of":{"stringAfterKey":{"in":{"member":{"of":{"input":{}},"name":"t"}},"key":"k"}}}}}
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"t":"\"k\" \"v\""},
+    "expected": {"value":{}}
+  },
+  {
+    "name": "stringAfterKey: an equals sign is not a colon",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asString": {"of":{"first":{"of":{"stringAfterKey":{"in":{"member":{"of":{"input":{}},"name":"t"}},"key":"k"}}}}}
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"t":"\"k\" = \"v\""},
+    "expected": {"value":{}}
+  },
+  {
+    "name": "stringAfterKey: the value must be a string literal, not a number",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asString": {"of":{"first":{"of":{"stringAfterKey":{"in":{"member":{"of":{"input":{}},"name":"t"}},"key":"k"}}}}}
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"t":"\"k\": 5"},
+    "expected": {"value":{}}
+  },
+  {
+    "name": "stringAfterKey: the value must be a string literal, not an object",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asString": {"of":{"first":{"of":{"stringAfterKey":{"in":{"member":{"of":{"input":{}},"name":"t"}},"key":"k"}}}}}
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"t":"\"k\": {\"a\":\"b\"}"},
+    "expected": {"value":{}}
+  },
+  {
+    "name": "stringAfterKey: a non-breaking space is not whitespace",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asString": {"of":{"first":{"of":{"stringAfterKey":{"in":{"member":{"of":{"input":{}},"name":"t"}},"key":"k"}}}}}
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"t":"\"k\": \"v\""},
+    "expected": {"value":{}}
+  },
+  {
+    "name": "stringAfterKey: an unterminated string is no match",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asString": {"of":{"first":{"of":{"stringAfterKey":{"in":{"member":{"of":{"input":{}},"name":"t"}},"key":"k"}}}}}
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"t":"\"k\": \"v"},
+    "expected": {"value":{}}
+  },
+  {
+    "name": "stringAfterKey: an invalid escape is no match",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asString": {"of":{"first":{"of":{"stringAfterKey":{"in":{"member":{"of":{"input":{}},"name":"t"}},"key":"k"}}}}}
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"t":"\"k\": \"a\\qb\""},
+    "expected": {"value":{}}
+  },
+  {
+    "name": "stringAfterKey: a raw newline inside the string is no match",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asString": {"of":{"first":{"of":{"stringAfterKey":{"in":{"member":{"of":{"input":{}},"name":"t"}},"key":"k"}}}}}
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"t":"\"k\": \"a\nb\""},
+    "expected": {"value":{}}
+  },
+  {
+    "name": "stringAfterKey: unescaping: quotes, backslash, slash, controls and \\u escapes",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asString": {"of":{"first":{"of":{"stringAfterKey":{"in":{"member":{"of":{"input":{}},"name":"t"}},"key":"k"}}}}}
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"t":"\"k\": \"q\\\" b\\\\ s\\/ n\\n t\\t \\u00e9\""},
+    "expected": {"value":{"v":"q\" b\\ s/ n\n t\t é"}}
+  },
+  {
+    "name": "stringAfterKey: unescaping: a surrogate pair is one scalar",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asString": {"of":{"first":{"of":{"stringAfterKey":{"in":{"member":{"of":{"input":{}},"name":"t"}},"key":"k"}}}}}
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"t":"\"k\": \"\\ud83d\\ude00\""},
+    "expected": {"value":{"v":"😀"}}
+  },
+  {
+    "name": "stringAfterKey: a lone surrogate escape is no match",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asString": {"of":{"first":{"of":{"stringAfterKey":{"in":{"member":{"of":{"input":{}},"name":"t"}},"key":"k"}}}}}
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"t":"\"k\": \"\\ud83d\""},
+    "expected": {"value":{}}
+  },
+  {
+    "name": "stringAfterKey: the key must match exactly: a longer key is not the key",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asString": {"of":{"first":{"of":{"stringAfterKey":{"in":{"member":{"of":{"input":{}},"name":"t"}},"key":"k"}}}}}
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"t":"\"kk\": \"v\""},
+    "expected": {"value":{}}
+  },
+  {
+    "name": "stringAfterKey: the key must match exactly: a prefix of the key is not the key",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asString": {"of":{"first":{"of":{"stringAfterKey":{"in":{"member":{"of":{"input":{}},"name":"t"}},"key":"k"}}}}}
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"t":"\"xk\": \"v\""},
+    "expected": {"value":{}}
+  },
+  {
+    "name": "stringAfterKey: the key inside an escaped (embedded) string is not a candidate",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asString": {"of":{"first":{"of":{"stringAfterKey":{"in":{"member":{"of":{"input":{}},"name":"t"}},"key":"k"}}}}}
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"t":"{\"x\": \"\\\"k\\\": \\\"v\\\"\"}"},
+    "expected": {"value":{}}
+  },
+  {
+    "name": "stringAfterKey: no string context is tracked: a string that equals the key, followed by a colon, matches",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asString": {"of":{"first":{"of":{"stringAfterKey":{"in":{"member":{"of":{"input":{}},"name":"t"}},"key":"k"}}}}}
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"t":"{\"a\":\"k\" : \"v\"}"},
+    "expected": {"value":{"v":"v"}}
+  },
+  {
+    "name": "stringAfterKey: the first valid match wins",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asString": {"of":{"first":{"of":{"stringAfterKey":{"in":{"member":{"of":{"input":{}},"name":"t"}},"key":"k"}}}}}
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"t":"\"k\": \"one\", \"k\": \"two\""},
+    "expected": {"value":{"v":"one"}}
+  },
+  {
+    "name": "stringAfterKey: a failed candidate does not stop the scan: the next one is tried",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asString": {"of":{"first":{"of":{"stringAfterKey":{"in":{"member":{"of":{"input":{}},"name":"t"}},"key":"k"}}}}}
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"t":"\"k\": 5, \"k\": \"ok\""},
+    "expected": {"value":{"v":"ok"}}
+  },
+  {
+    "name": "stringAfterKey: a failed candidate with a bad escape does not stop the scan",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asString": {"of":{"first":{"of":{"stringAfterKey":{"in":{"member":{"of":{"input":{}},"name":"t"}},"key":"k"}}}}}
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"t":"\"k\": \"a\\q\", \"k\": \"ok\""},
+    "expected": {"value":{"v":"ok"}}
+  },
+  {
+    "name": "stringAfterKey: an empty string is a match",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asString": {"of":{"first":{"of":{"stringAfterKey":{"in":{"member":{"of":{"input":{}},"name":"t"}},"key":"k"}}}}}
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"t":"\"k\": \"\""},
+    "expected": {"value":{"v":""}}
+  },
+  {
+    "name": "stringAfterKey: over a sequence, the first match of each string",
+    "schema": {"record":{"v":{"list":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "list": {
+              "over": {"stringAfterKey":{"in":{"elements":{"of":{"member":{"of":{"input":{}},"name":"ts"}}}},"key":"k"}},
+              "element": {"asString":{"of":{"current":{}}}}
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"ts":["no match","x \"k\": \"one\"","\"k\":\"two\" \"k\":\"three\"",7]},
+    "expected": {"value":{"v":["one","two"]}}
+  },
+  {
+    "name": "stringAfterKey: a key with non-ASCII characters is matched by bytes",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asString": {
+                  "of": {"first":{"of":{"stringAfterKey":{"in":{"member":{"of":{"input":{}},"name":"t"}},"key":"clé"}}}}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"t":"{\"clé\": \"v\"}"},
+    "expected": {"value":{"v":"v"}}
+  },
+  {
+    "name": "trimmed: leading and trailing white space",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {"of":{"asString":{"of":{"first":{"of":{"trimmed":{"of":{"member":{"of":{"input":{}},"name":"s"}}}}}}}}}
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"s":"  hi \n"},
+    "expected": {"value":{"v":"hi"}}
+  },
+  {
+    "name": "trimmed: Unicode White_Space, such as no-break space and em space",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {"of":{"asString":{"of":{"first":{"of":{"trimmed":{"of":{"member":{"of":{"input":{}},"name":"s"}}}}}}}}}
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"s":" x "},
+    "expected": {"value":{"v":"x"}}
+  },
+  {
+    "name": "trimmed: zero width space is not White_Space and stays",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {"of":{"asString":{"of":{"first":{"of":{"trimmed":{"of":{"member":{"of":{"input":{}},"name":"s"}}}}}}}}}
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"s":"​x"},
+    "expected": {"value":{"v":"​x"}}
+  },
+  {
+    "name": "trimmed: interior white space is kept",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {"of":{"asString":{"of":{"first":{"of":{"trimmed":{"of":{"member":{"of":{"input":{}},"name":"s"}}}}}}}}}
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"s":" a  b "},
+    "expected": {"value":{"v":"a  b"}}
+  },
+  {
+    "name": "trimmed: all white space leaves the empty string, which is present",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {"of":{"asString":{"of":{"first":{"of":{"trimmed":{"of":{"member":{"of":{"input":{}},"name":"s"}}}}}}}}}
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"s":"  \t "},
+    "expected": {"value":{"v":""}}
+  },
+  {
+    "name": "trimmed: followed by nonEmpty, all white space is absent",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asString": {
+                  "of": {"nonEmpty":{"of":{"first":{"of":{"trimmed":{"of":{"member":{"of":{"input":{}},"name":"s"}}}}}}}}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"s":"  \t "},
+    "expected": {"value":{}}
+  },
+  {
+    "name": "trimmed: a value that is not a string is skipped",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {"of":{"asString":{"of":{"first":{"of":{"trimmed":{"of":{"member":{"of":{"input":{}},"name":"s"}}}}}}}}}
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"s":5},
+    "expected": {"value":{}}
+  }
+]}

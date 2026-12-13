@@ -8,9 +8,16 @@
 /// The defaults are provisional. They are ceilings chosen to be safe, not estimates of real page sizes, and a consumer
 /// that has measured its inputs should set its own.
 public struct ExtractionLimits: Sendable, Equatable {
+    /// The most bytes of program text `Program(parsing:limits:)` reads. The delivery layer bounds the payload first
+    /// (256 KiB for SwiftSignedRules); this is the same bound applied again at the point a program is read.
+    public var programBytes = 256 << 10
+    /// The most times one document may be parsed out of a string inside a document that was itself parsed out of a
+    /// string, by `parseJSON`. The input is generation 0; each `parseJSON` makes generation one more.
+    public var parseExpansions = 2
     /// The most nodes a program may contain.
     public var programNodes = 2_000
-    /// The deepest a program may nest.
+    /// The deepest a program may nest, counting every expression, predicate and number node on the path from the root
+    /// (the root is depth 1). Values above 256 are treated as 256, so validating a program cannot recurse without bound.
     public var programDepth = 24
     /// How deeply iterating operators may nest.
     public var iterationNesting = 3

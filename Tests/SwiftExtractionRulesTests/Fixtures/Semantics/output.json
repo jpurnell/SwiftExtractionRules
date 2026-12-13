@@ -1,0 +1,408 @@
+{"format": 1, "cases": [
+  {
+    "name": "record: an absent optional field is omitted, not null",
+    "schema": {"record":{"a":{"optional":"string"},"b":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "a": {"optional":{"of":{"asString":{"of":{"first":{"of":{"member":{"of":{"input":{}},"name":"a"}}}}}}}},
+          "b": {"optional":{"of":{"asString":{"of":{"first":{"of":{"member":{"of":{"input":{}},"name":"b"}}}}}}}}
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"b":"B"},
+    "expected": {"value":{"b":"B"}}
+  },
+  {
+    "name": "record: fields are evaluated in ascending name order, so the earliest-named failure is reported",
+    "schema": {"record":{"z":"string","m":"string"}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "z": {
+            "required": {"label":"z label","of":{"asString":{"of":{"first":{"of":{"member":{"of":{"input":{}},"name":"z"}}}}}}}
+          },
+          "m": {
+            "required": {"label":"m label","of":{"asString":{"of":{"first":{"of":{"member":{"of":{"input":{}},"name":"m"}}}}}}}
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {},
+    "expected": {"failure":"missing","label":"m label"}
+  },
+  {
+    "name": "list: elements keep the order of `over`",
+    "schema": {"record":{"v":{"list":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "list": {
+              "over": {"elements":{"of":{"member":{"of":{"input":{}},"name":"xs"}}}},
+              "element": {"asString":{"of":{"current":{}}}}
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"xs":["c","a","b"]},
+    "expected": {"value":{"v":["c","a","b"]}}
+  },
+  {
+    "name": "list: an element expression that is empty is skipped",
+    "schema": {"record":{"v":{"list":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "list": {
+              "over": {"elements":{"of":{"member":{"of":{"input":{}},"name":"xs"}}}},
+              "element": {"asString":{"of":{"first":{"of":{"member":{"of":{"current":{}},"name":"k"}}}}}}
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"xs":[{"k":"a"},{"j":1},{"k":"c"}]},
+    "expected": {"value":{"v":["a","c"]}}
+  },
+  {
+    "name": "list: a required inside an element that fails ends the whole evaluation, it does not skip the element",
+    "schema": {"record":{"v":{"list":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "list": {
+              "over": {"elements":{"of":{"member":{"of":{"input":{}},"name":"xs"}}}},
+              "element": {
+                "required": {
+                  "label": "k label",
+                  "of": {"asString":{"of":{"first":{"of":{"member":{"of":{"current":{}},"name":"k"}}}}}}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"xs":[{"k":"a"},{"j":1}]},
+    "expected": {"failure":"missing","label":"k label"}
+  },
+  {
+    "name": "list: a list of records",
+    "schema": {"record":{"v":{"list":{"record":{"n":"string","w":{"optional":"integer"}}}}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "list": {
+              "over": {"elements":{"of":{"member":{"of":{"input":{}},"name":"xs"}}}},
+              "element": {
+                "record": {
+                  "n": {
+                    "required": {
+                      "label": "n",
+                      "of": {"asString":{"of":{"first":{"of":{"member":{"of":{"current":{}},"name":"n"}}}}}}
+                    }
+                  },
+                  "w": {
+                    "optional": {"of":{"asInteger":{"of":{"first":{"of":{"member":{"of":{"current":{}},"name":"w"}}}}}}}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"xs":[{"n":"a","w":1},{"n":"b"}]},
+    "expected": {"value":{"v":[{"n":"a","w":1},{"n":"b"}]}}
+  },
+  {
+    "name": "list: current is the item being mapped, and a nested list maps a nested item",
+    "schema": {"record":{"v":{"list":{"list":"string"}}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "list": {
+              "over": {"elements":{"of":{"member":{"of":{"input":{}},"name":"rows"}}}},
+              "element": {"list":{"over":{"elements":{"of":{"current":{}}}},"element":{"asString":{"of":{"current":{}}}}}}
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"rows":[["a","b"],[],["c"]]},
+    "expected": {"value":{"v":[["a","b"],[],["c"]]}}
+  },
+  {
+    "name": "outputRecords: a list of exactly the limit is accepted",
+    "schema": {"record":{"v":{"list":"string"}}},
+    "limits": {"outputRecords":3},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "list": {
+              "over": {"elements":{"of":{"member":{"of":{"input":{}},"name":"xs"}}}},
+              "element": {"asString":{"of":{"current":{}}}}
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"xs":["a","b","c"]},
+    "expected": {"value":{"v":["a","b","c"]}}
+  },
+  {
+    "name": "outputRecords: one element over the limit is budgetExceeded, with no partial output",
+    "schema": {"record":{"v":{"list":"string"}}},
+    "limits": {"outputRecords":3},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "list": {
+              "over": {"elements":{"of":{"member":{"of":{"input":{}},"name":"xs"}}}},
+              "element": {"asString":{"of":{"current":{}}}}
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"xs":["a","b","c","d"]},
+    "expected": {"failure":"budgetExceeded"}
+  },
+  {
+    "name": "outputRecords: the limit is shared by every list in the output",
+    "schema": {"record":{"a":{"list":"string"},"b":{"list":"string"}}},
+    "limits": {"outputRecords":3},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "a": {
+            "list": {
+              "over": {"elements":{"of":{"member":{"of":{"input":{}},"name":"xs"}}}},
+              "element": {"asString":{"of":{"current":{}}}}
+            }
+          },
+          "b": {
+            "list": {
+              "over": {"elements":{"of":{"member":{"of":{"input":{}},"name":"xs"}}}},
+              "element": {"asString":{"of":{"current":{}}}}
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"xs":["a","b"]},
+    "expected": {"failure":"budgetExceeded"}
+  },
+  {
+    "name": "outputRecords: skipped elements do not count",
+    "schema": {"record":{"v":{"list":"string"}}},
+    "limits": {"outputRecords":2},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "list": {
+              "over": {"elements":{"of":{"member":{"of":{"input":{}},"name":"xs"}}}},
+              "element": {"asString":{"of":{"current":{}}}}
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"xs":["a",1,2,3,"b"]},
+    "expected": {"value":{"v":["a","b"]}}
+  },
+  {
+    "name": "outputBytes: a record of exactly the limit is accepted (key v = 1 byte, value abcd = 4 bytes)",
+    "schema": {"record":{"v":"string"}},
+    "limits": {"outputBytes":5},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "required": {"label":"v","of":{"asString":{"of":{"first":{"of":{"member":{"of":{"input":{}},"name":"x"}}}}}}}
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"x":"abcd"},
+    "expected": {"value":{"v":"abcd"}}
+  },
+  {
+    "name": "outputBytes: one byte over is budgetExceeded",
+    "schema": {"record":{"v":"string"}},
+    "limits": {"outputBytes":4},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "required": {"label":"v","of":{"asString":{"of":{"first":{"of":{"member":{"of":{"input":{}},"name":"x"}}}}}}}
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"x":"abcd"},
+    "expected": {"failure":"budgetExceeded"}
+  },
+  {
+    "name": "outputBytes: an integer counts 8 bytes (key 1 + 8 = 9)",
+    "schema": {"record":{"v":"integer"}},
+    "limits": {"outputBytes":9},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "required": {"label":"v","of":{"asInteger":{"of":{"first":{"of":{"member":{"of":{"input":{}},"name":"x"}}}}}}}
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"x":1},
+    "expected": {"value":{"v":1}}
+  },
+  {
+    "name": "outputBytes: an integer counts 8 bytes (limit 8 is too few)",
+    "schema": {"record":{"v":"integer"}},
+    "limits": {"outputBytes":8},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "required": {"label":"v","of":{"asInteger":{"of":{"first":{"of":{"member":{"of":{"input":{}},"name":"x"}}}}}}}
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"x":1},
+    "expected": {"failure":"budgetExceeded"}
+  },
+  {
+    "name": "outputBytes: multi-byte text counts UTF-8 bytes (key 1 + two 2-byte letters = 5)",
+    "schema": {"record":{"v":"string"}},
+    "limits": {"outputBytes":5},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "required": {"label":"v","of":{"asString":{"of":{"first":{"of":{"member":{"of":{"input":{}},"name":"x"}}}}}}}
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"x":"éé"},
+    "expected": {"value":{"v":"éé"}}
+  },
+  {
+    "name": "outputBytes: multi-byte text over the limit",
+    "schema": {"record":{"v":"string"}},
+    "limits": {"outputBytes":4},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "required": {"label":"v","of":{"asString":{"of":{"first":{"of":{"member":{"of":{"input":{}},"name":"x"}}}}}}}
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"x":"éé"},
+    "expected": {"failure":"budgetExceeded"}
+  },
+  {
+    "name": "stringBytes: an input string of exactly the limit is read",
+    "schema": {"record":{"v":"string"}},
+    "limits": {"stringBytes":5},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "required": {"label":"v","of":{"asString":{"of":{"first":{"of":{"member":{"of":{"input":{}},"name":"x"}}}}}}}
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"x":"abcde"},
+    "expected": {"value":{"v":"abcde"}}
+  },
+  {
+    "name": "stringBytes: an input string one byte over is inputTooLarge",
+    "schema": {"record":{"v":"string"}},
+    "limits": {"stringBytes":5},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "required": {"label":"v","of":{"asString":{"of":{"first":{"of":{"member":{"of":{"input":{}},"name":"x"}}}}}}}
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"x":"abcdef"},
+    "expected": {"failure":"inputTooLarge"}
+  }
+]}

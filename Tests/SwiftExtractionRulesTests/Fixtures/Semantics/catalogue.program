@@ -1,0 +1,298 @@
+{
+  "languageVersion": 1,
+  "parameters": ["code"],
+  "output": {
+    "ifExists": {
+      "of": {"filter":{"of":{"input":{}},"where":{"startsWith":{"member":"path","prefix":"/login"}}}},
+      "then": {"signal":"login"},
+      "else": {
+        "let": {
+          "name": "entry",
+          "value": {
+            "coalesce": [
+              {
+                "maxBy": {
+                  "of": {
+                    "find": {
+                      "in": {
+                        "parseJSON": {"of":{"elements":{"of":{"member":{"of":{"input":{}},"name":"blocks"}}}}}
+                      },
+                      "where": {
+                        "all": [
+                          {"equals":{"member":"id","to":{"param":"code"}}},
+                          {"any":[{"has":"variants"},{"has":"renditions"},{"has":"slides"}]}
+                        ]
+                      },
+                      "maxDepth": 12
+                    }
+                  },
+                  "key": {"memberCount":{"of":{"current":{}}}}
+                }
+              },
+              {
+                "maxBy": {
+                  "of": {
+                    "find": {
+                      "in": {
+                        "parseJSON": {
+                          "of": {
+                            "stringAfterKey": {
+                              "in": {"elements":{"of":{"member":{"of":{"input":{}},"name":"scripts"}}}},
+                              "key": "catalogue"
+                            }
+                          }
+                        }
+                      },
+                      "where": {
+                        "all": [
+                          {"equals":{"member":"id","to":{"param":"code"}}},
+                          {"any":[{"has":"variants"},{"has":"renditions"},{"has":"slides"}]}
+                        ]
+                      },
+                      "maxDepth": 12
+                    }
+                  },
+                  "key": {"memberCount":{"of":{"current":{}}}}
+                }
+              }
+            ]
+          },
+          "in": {
+            "ifExists": {
+              "of": {"ref":"entry"},
+              "then": {
+                "record": {
+                  "title": {
+                    "optional": {
+                      "of": {
+                        "asString": {
+                          "of": {
+                            "nonEmpty": {
+                              "of": {
+                                "first": {
+                                  "of": {
+                                    "member": {
+                                      "of": {"member":{"of":{"ref":"entry"},"name":"title"}},
+                                      "name": "text"
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "items": {
+                    "required": {
+                      "label": "items",
+                      "of": {
+                        "nonEmpty": {
+                          "of": {
+                            "list": {
+                              "over": {
+                                "ifExists": {
+                                  "of": {"member":{"of":{"ref":"entry"},"name":"slides"}},
+                                  "then": {
+                                    "elements": {"of":{"member":{"of":{"ref":"entry"},"name":"slides"}}}
+                                  },
+                                  "else": {"ref":"entry"}
+                                }
+                              },
+                              "element": {
+                                "let": {
+                                  "name": "best",
+                                  "value": {
+                                    "maxBy": {
+                                      "of": {
+                                        "coalesce": [
+                                          {
+                                            "elements": {
+                                              "of": {"member":{"of":{"current":{}},"name":"variants"}}
+                                            }
+                                          },
+                                          {
+                                            "member": {
+                                              "of": {
+                                                "elements": {
+                                                  "of": {
+                                                    "member": {
+                                                      "of": {
+                                                        "member": {"of":{"current":{}},"name":"renditions"}
+                                                      },
+                                                      "name": "edges"
+                                                    }
+                                                  }
+                                                }
+                                              },
+                                              "name": "node"
+                                            }
+                                          }
+                                        ]
+                                      },
+                                      "key": {
+                                        "multiply": {
+                                          "a": {
+                                            "orZero": {
+                                              "of": {
+                                                "number": {
+                                                  "of": {
+                                                    "coalesce": [
+                                                      {"member":{"of":{"current":{}},"name":"w"}},
+                                                      {
+                                                        "member": {"of":{"current":{}},"name":"width"}
+                                                      }
+                                                    ]
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          },
+                                          "b": {
+                                            "orZero": {
+                                              "of": {
+                                                "number": {
+                                                  "of": {
+                                                    "coalesce": [
+                                                      {"member":{"of":{"current":{}},"name":"h"}},
+                                                      {
+                                                        "member": {"of":{"current":{}},"name":"height"}
+                                                      }
+                                                    ]
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  },
+                                  "in": {
+                                    "record": {
+                                      "kind": {
+                                        "required": {
+                                          "label": "kind",
+                                          "of": {
+                                            "asString": {
+                                              "of": {
+                                                "first": {
+                                                  "of": {
+                                                    "ifExists": {
+                                                      "of": {
+                                                        "coalesce": [
+                                                          {
+                                                            "member": {"of":{"current":{}},"name":"clip"}
+                                                          },
+                                                          {
+                                                            "member": {"of":{"current":{}},"name":"video"}
+                                                          }
+                                                        ]
+                                                      },
+                                                      "then": {"literal":"video"},
+                                                      "else": {"literal":"image"}
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          }
+                                        }
+                                      },
+                                      "url": {
+                                        "required": {
+                                          "label": "address",
+                                          "of": {
+                                            "asURL": {
+                                              "label": "address",
+                                              "of": {
+                                                "first": {
+                                                  "of": {
+                                                    "coalesce": [
+                                                      {"member":{"of":{"ref":"best"},"name":"url"}},
+                                                      {"member":{"of":{"ref":"best"},"name":"src"}}
+                                                    ]
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          }
+                                        }
+                                      },
+                                      "width": {
+                                        "required": {
+                                          "label": "width",
+                                          "of": {
+                                            "coalesce": [
+                                              {
+                                                "asInteger": {
+                                                  "of": {
+                                                    "first": {
+                                                      "of": {
+                                                        "coalesce": [
+                                                          {
+                                                            "member": {"of":{"ref":"best"},"name":"w"}
+                                                          },
+                                                          {
+                                                            "member": {"of":{"ref":"best"},"name":"width"}
+                                                          }
+                                                        ]
+                                                      }
+                                                    }
+                                                  }
+                                                }
+                                              },
+                                              {"asInteger":{"of":{"first":{"of":{"literal":0}}}}}
+                                            ]
+                                          }
+                                        }
+                                      },
+                                      "height": {
+                                        "required": {
+                                          "label": "height",
+                                          "of": {
+                                            "coalesce": [
+                                              {
+                                                "asInteger": {
+                                                  "of": {
+                                                    "first": {
+                                                      "of": {
+                                                        "coalesce": [
+                                                          {
+                                                            "member": {"of":{"ref":"best"},"name":"h"}
+                                                          },
+                                                          {
+                                                            "member": {"of":{"ref":"best"},"name":"height"}
+                                                          }
+                                                        ]
+                                                      }
+                                                    }
+                                                  }
+                                                }
+                                              },
+                                              {"asInteger":{"of":{"first":{"of":{"literal":0}}}}}
+                                            ]
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "else": {"signal":"gone"}
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -21,8 +21,13 @@ public enum ExtractionFailure: Error, Sendable, Equatable {
     case missing(label: String)
     /// A value was present but could not be coerced to what the schema needs. The label is rule data.
     case wrongType(label: String)
-    /// Evaluation used more fuel than the consumer allowed. There is no partial output.
+    /// Evaluation used more fuel than the consumer allowed, or built more output than the consumer allowed. There is
+    /// no partial output.
     case budgetExceeded
+    /// The program ended the evaluation on purpose with a named outcome that is neither a value nor "missing", for
+    /// example "sign in needed". The name is one the consumer declared when it built the ``Extractor``, so the
+    /// consumer maps each to an error of its own; rules cannot invent a signal the consumer does not handle.
+    case signal(String)
 }
 
 /// Why a rule set must not be used.

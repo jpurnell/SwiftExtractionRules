@@ -1,0 +1,697 @@
+{"format": 1, "cases": [
+  {
+    "name": "coalesce: the first non-empty alternative",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asString": {
+                  "of": {
+                    "first": {
+                      "of": {
+                        "coalesce": [{"member":{"of":{"input":{}},"name":"a"}},{"member":{"of":{"input":{}},"name":"b"}}]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"a":"A","b":"B"},
+    "expected": {"value":{"v":"A"}}
+  },
+  {
+    "name": "coalesce: order matters",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asString": {
+                  "of": {
+                    "first": {
+                      "of": {
+                        "coalesce": [{"member":{"of":{"input":{}},"name":"b"}},{"member":{"of":{"input":{}},"name":"a"}}]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"a":"A","b":"B"},
+    "expected": {"value":{"v":"B"}}
+  },
+  {
+    "name": "coalesce: skips an empty alternative",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asString": {
+                  "of": {
+                    "first": {
+                      "of": {
+                        "coalesce": [{"member":{"of":{"input":{}},"name":"z"}},{"member":{"of":{"input":{}},"name":"b"}}]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"b":"B"},
+    "expected": {"value":{"v":"B"}}
+  },
+  {
+    "name": "coalesce: all empty is empty",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asString": {
+                  "of": {
+                    "first": {
+                      "of": {
+                        "coalesce": [{"member":{"of":{"input":{}},"name":"z"}},{"member":{"of":{"input":{}},"name":"y"}}]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"b":"B"},
+    "expected": {"value":{}}
+  },
+  {
+    "name": "coalesce: later alternatives are not evaluated once one is non-empty (the signal is never reached)",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "signals": ["boom"],
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asString": {"of":{"first":{"of":{"coalesce":[{"member":{"of":{"input":{}},"name":"a"}},{"signal":"boom"}]}}}}
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"a":"A"},
+    "expected": {"value":{"v":"A"}}
+  },
+  {
+    "name": "coalesce: a later signal IS reached when everything before is empty",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "signals": ["boom"],
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asString": {"of":{"first":{"of":{"coalesce":[{"member":{"of":{"input":{}},"name":"z"}},{"signal":"boom"}]}}}}
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"a":"A"},
+    "expected": {"failure":"signal","label":"boom"}
+  },
+  {
+    "name": "coalesce: an empty array is a value, not an empty sequence, so it stops the search",
+    "note": "elements of [] is the empty sequence, so the second alternative is used. Contrast the next case.",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asString": {
+                  "of": {
+                    "first": {
+                      "of": {
+                        "coalesce": [
+                          {"elements":{"of":{"member":{"of":{"input":{}},"name":"xs"}}}},
+                          {"member":{"of":{"input":{}},"name":"b"}}
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"xs":[],"b":"B"},
+    "expected": {"value":{"v":"B"}}
+  },
+  {
+    "name": "coalesce: member yielding an empty array is non-empty, so it stops the search",
+    "note": "The first alternative yields the array [] (one value); asString of an array is unusable, so the field is absent.",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asString": {
+                  "of": {
+                    "first": {
+                      "of": {
+                        "coalesce": [{"member":{"of":{"input":{}},"name":"xs"}},{"member":{"of":{"input":{}},"name":"b"}}]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"xs":[],"b":"B"},
+    "expected": {"value":{}}
+  },
+  {
+    "name": "ifExists: the then branch when the condition yields a value",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asString": {
+                  "of": {
+                    "first": {
+                      "of": {
+                        "ifExists": {
+                          "of": {"member":{"of":{"input":{}},"name":"a"}},
+                          "then": {"literal":"yes"},
+                          "else": {"literal":"no"}
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"a":1},
+    "expected": {"value":{"v":"yes"}}
+  },
+  {
+    "name": "ifExists: the else branch when it yields none",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asString": {
+                  "of": {
+                    "first": {
+                      "of": {
+                        "ifExists": {
+                          "of": {"member":{"of":{"input":{}},"name":"a"}},
+                          "then": {"literal":"yes"},
+                          "else": {"literal":"no"}
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"b":1},
+    "expected": {"value":{"v":"no"}}
+  },
+  {
+    "name": "ifExists: a null member is none",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asString": {
+                  "of": {
+                    "first": {
+                      "of": {
+                        "ifExists": {
+                          "of": {"member":{"of":{"input":{}},"name":"a"}},
+                          "then": {"literal":"yes"},
+                          "else": {"literal":"no"}
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"a":null},
+    "expected": {"value":{"v":"no"}}
+  },
+  {
+    "name": "ifExists: false, 0, the empty string and the empty array are all values",
+    "schema": {"record":{"v":{"list":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "list": {
+              "over": {"elements":{"of":{"member":{"of":{"input":{}},"name":"xs"}}}},
+              "element": {
+                "asString": {
+                  "of": {
+                    "ifExists": {
+                      "of": {"member":{"of":{"current":{}},"name":"k"}},
+                      "then": {"literal":"yes"},
+                      "else": {"literal":"no"}
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"xs":[{"k":false},{"k":0},{"k":""},{"k":[]},{"k":null}]},
+    "expected": {"value":{"v":["yes","yes","yes","yes","no"]}}
+  },
+  {
+    "name": "ifExists: the condition is the sequence, not the coercion: an unusable value is still none after asInteger",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asString": {
+                  "of": {
+                    "first": {
+                      "of": {
+                        "ifExists": {
+                          "of": {"asInteger":{"of":{"first":{"of":{"member":{"of":{"input":{}},"name":"n"}}}}}},
+                          "then": {"literal":"int"},
+                          "else": {"literal":"not int"}
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"n":"5"},
+    "expected": {"value":{"v":"not int"}}
+  },
+  {
+    "name": "ifExists: only the chosen branch is evaluated",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "signals": ["boom"],
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asString": {
+                  "of": {
+                    "first": {
+                      "of": {
+                        "ifExists": {
+                          "of": {"member":{"of":{"input":{}},"name":"a"}},
+                          "then": {"literal":"ok"},
+                          "else": {"signal":"boom"}
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"a":1},
+    "expected": {"value":{"v":"ok"}}
+  },
+  {
+    "name": "ifExists: an untaken else is not evaluated, and a taken signal ends it",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "signals": ["boom"],
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asString": {
+                  "of": {
+                    "first": {
+                      "of": {
+                        "ifExists": {
+                          "of": {"member":{"of":{"input":{}},"name":"a"}},
+                          "then": {"literal":"ok"},
+                          "else": {"signal":"boom"}
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {},
+    "expected": {"failure":"signal","label":"boom"}
+  },
+  {
+    "name": "let: binds the value once and ref reads it",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asString": {
+                  "of": {
+                    "first": {
+                      "of": {
+                        "let": {
+                          "name": "m",
+                          "value": {"member":{"of":{"input":{}},"name":"a"}},
+                          "in": {
+                            "coalesce": [{"member":{"of":{"ref":"m"},"name":"x"}},{"member":{"of":{"ref":"m"},"name":"y"}}]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"a":{"y":"Y"}},
+    "expected": {"value":{"v":"Y"}}
+  },
+  {
+    "name": "let: the bound value is the whole sequence",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asString": {
+                  "of": {
+                    "first": {
+                      "of": {
+                        "let": {
+                          "name": "xs",
+                          "value": {"elements":{"of":{"member":{"of":{"input":{}},"name":"xs"}}}},
+                          "in": {"ref":"xs"}
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"xs":["a","b"]},
+    "expected": {"value":{"v":"a"}}
+  },
+  {
+    "name": "let: a name is visible inside nested iteration",
+    "schema": {"record":{"v":{"list":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "let": {
+              "name": "code",
+              "value": {"member":{"of":{"input":{}},"name":"code"}},
+              "in": {
+                "list": {
+                  "over": {"elements":{"of":{"member":{"of":{"input":{}},"name":"xs"}}}},
+                  "element": {
+                    "asString": {"of":{"first":{"of":{"coalesce":[{"member":{"of":{"current":{}},"name":"k"}},{"ref":"code"}]}}}}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"code":"ZZ","xs":[{"k":"A"},{"j":1}]},
+    "expected": {"value":{"v":["A","ZZ"]}}
+  },
+  {
+    "name": "let: a name bound inside a list element is fresh for every element",
+    "schema": {"record":{"v":{"list":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "list": {
+              "over": {"elements":{"of":{"member":{"of":{"input":{}},"name":"xs"}}}},
+              "element": {
+                "let": {
+                  "name": "t",
+                  "value": {"member":{"of":{"current":{}},"name":"t"}},
+                  "in": {"asString":{"of":{"first":{"of":{"ref":"t"}}}}}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"xs":[{"t":"a"},{"u":1},{"t":"b"}]},
+    "expected": {"value":{"v":["a","b"]}}
+  },
+  {
+    "name": "signal: ends the whole evaluation with the named signal",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "signals": ["login"],
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {"record":{"v":{"optional":{"of":{"asString":{"of":{"first":{"of":{"signal":"login"}}}}}}}}}
+    },
+    "parameters": {},
+    "input": {},
+    "expected": {"failure":"signal","label":"login"}
+  },
+  {
+    "name": "signal: the program decides with ifExists and startsWith on the path",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "signals": ["login"],
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "ifExists": {
+          "of": {"filter":{"of":{"input":{}},"where":{"startsWith":{"member":"path","prefix":"/accounts/login"}}}},
+          "then": {"signal":"login"},
+          "else": {
+            "record": {"v":{"optional":{"of":{"asString":{"of":{"first":{"of":{"member":{"of":{"input":{}},"name":"a"}}}}}}}}}
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"path":"/accounts/login/?next=/p/1","a":"x"},
+    "expected": {"failure":"signal","label":"login"}
+  },
+  {
+    "name": "signal: the other branch of the same program",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "signals": ["login"],
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "ifExists": {
+          "of": {"filter":{"of":{"input":{}},"where":{"startsWith":{"member":"path","prefix":"/accounts/login"}}}},
+          "then": {"signal":"login"},
+          "else": {
+            "record": {"v":{"optional":{"of":{"asString":{"of":{"first":{"of":{"member":{"of":{"input":{}},"name":"a"}}}}}}}}}
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"path":"/p/1","a":"x"},
+    "expected": {"value":{"v":"x"}}
+  },
+  {
+    "name": "signal: a field evaluated earlier fails first (fields run in ascending name order, not document order)",
+    "schema": {"record":{"a":"string","b":{"optional":"string"}}},
+    "signals": ["boom"],
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "b": {"optional":{"of":{"asString":{"of":{"first":{"of":{"signal":"boom"}}}}}}},
+          "a": {
+            "required": {
+              "label": "first field",
+              "of": {"asString":{"of":{"first":{"of":{"member":{"of":{"input":{}},"name":"zzz"}}}}}}
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {},
+    "expected": {"failure":"missing","label":"first field"}
+  },
+  {
+    "name": "signal: and when the signal's field sorts first, the signal wins over a later missing",
+    "schema": {"record":{"a":{"optional":"string"},"b":"string"}},
+    "signals": ["boom"],
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "a": {"optional":{"of":{"asString":{"of":{"first":{"of":{"signal":"boom"}}}}}}},
+          "b": {
+            "required": {
+              "label": "second field",
+              "of": {"asString":{"of":{"first":{"of":{"member":{"of":{"input":{}},"name":"zzz"}}}}}}
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {},
+    "expected": {"failure":"signal","label":"boom"}
+  }
+]}

@@ -1,0 +1,873 @@
+{"format": 1, "cases": [
+  {
+    "name": "limits: programNodes exactly the program's 6 nodes is accepted",
+    "schema": {"record":{"v":"string"}},
+    "limits": {"programNodes":6},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "required": {"label":"v","of":{"asString":{"of":{"first":{"of":{"member":{"of":{"input":{}},"name":"a"}}}}}}}
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"a":"x"},
+    "expected": {"value":{"v":"x"}}
+  },
+  {
+    "name": "limits: programNodes one fewer is tooLarge",
+    "schema": {"record":{"v":"string"}},
+    "limits": {"programNodes":5},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "required": {"label":"v","of":{"asString":{"of":{"first":{"of":{"member":{"of":{"input":{}},"name":"a"}}}}}}}
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"a":"x"},
+    "expected": {"rejection":"tooLarge"}
+  },
+  {
+    "name": "limits: programDepth exactly the program's depth 6 is accepted",
+    "schema": {"record":{"v":"string"}},
+    "limits": {"programDepth":6},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "required": {"label":"v","of":{"asString":{"of":{"first":{"of":{"member":{"of":{"input":{}},"name":"a"}}}}}}}
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"a":"x"},
+    "expected": {"value":{"v":"x"}}
+  },
+  {
+    "name": "limits: programDepth one fewer is tooDeep",
+    "schema": {"record":{"v":"string"}},
+    "limits": {"programDepth":5},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "required": {"label":"v","of":{"asString":{"of":{"first":{"of":{"member":{"of":{"input":{}},"name":"a"}}}}}}}
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"a":"x"},
+    "expected": {"rejection":"tooDeep"}
+  },
+  {
+    "name": "limits: iterationNesting exactly 2 for a list in a list is accepted",
+    "schema": {"record":{"v":{"list":{"list":"string"}}}},
+    "limits": {"iterationNesting":2},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "list": {
+              "over": {"elements":{"of":{"member":{"of":{"input":{}},"name":"xs"}}}},
+              "element": {"list":{"over":{"elements":{"of":{"current":{}}}},"element":{"asString":{"of":{"current":{}}}}}}
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"xs":[["a"]]},
+    "expected": {"value":{"v":[["a"]]}}
+  },
+  {
+    "name": "limits: iterationNesting 1 is tooNested",
+    "schema": {"record":{"v":{"list":{"list":"string"}}}},
+    "limits": {"iterationNesting":1},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "list": {
+              "over": {"elements":{"of":{"member":{"of":{"input":{}},"name":"xs"}}}},
+              "element": {"list":{"over":{"elements":{"of":{"current":{}}}},"element":{"asString":{"of":{"current":{}}}}}}
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"xs":[["a"]]},
+    "expected": {"rejection":"tooNested"}
+  },
+  {
+    "name": "limits: a sequence of iterations is not nesting (elements of elements is level 1)",
+    "note": "list is level 1; both elements are in its `over`, outside its body.",
+    "schema": {"record":{"v":{"list":"string"}}},
+    "limits": {"iterationNesting":1},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "list": {
+              "over": {"elements":{"of":{"elements":{"of":{"member":{"of":{"input":{}},"name":"rows"}}}}}},
+              "element": {"asString":{"of":{"current":{}}}}
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"rows":[["a"]]},
+    "expected": {"value":{"v":["a"]}}
+  },
+  {
+    "name": "limits: iterationNesting 3 admits three nested lists",
+    "schema": {"record":{"v":{"list":{"list":{"list":"string"}}}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "list": {
+              "over": {"elements":{"of":{"member":{"of":{"input":{}},"name":"xs"}}}},
+              "element": {
+                "list": {
+                  "over": {"elements":{"of":{"current":{}}}},
+                  "element": {"list":{"over":{"elements":{"of":{"current":{}}}},"element":{"asString":{"of":{"current":{}}}}}}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"xs":[[["a"]]]},
+    "expected": {"value":{"v":[[["a"]]]}}
+  },
+  {
+    "name": "limits: iterationNesting 3 refuses four",
+    "schema": {"record":{"v":{"list":{"list":{"list":{"list":"string"}}}}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "list": {
+              "over": {"elements":{"of":{"member":{"of":{"input":{}},"name":"xs"}}}},
+              "element": {
+                "list": {
+                  "over": {"elements":{"of":{"current":{}}}},
+                  "element": {
+                    "list": {
+                      "over": {"elements":{"of":{"current":{}}}},
+                      "element": {
+                        "list": {"over":{"elements":{"of":{"current":{}}}},"element":{"asString":{"of":{"current":{}}}}}
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"xs":[]},
+    "expected": {"rejection":"tooNested"}
+  },
+  {
+    "name": "limits: stringBytes bounds a literal (exactly 5 bytes is accepted)",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "limits": {"stringBytes":5},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {"record":{"v":{"optional":{"of":{"asString":{"of":{"first":{"of":{"literal":"abcde"}}}}}}}}}
+    },
+    "parameters": {},
+    "input": {},
+    "expected": {"value":{"v":"abcde"}}
+  },
+  {
+    "name": "limits: stringBytes bounds a literal (6 bytes is tooLarge)",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "limits": {"stringBytes":5},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {"record":{"v":{"optional":{"of":{"asString":{"of":{"first":{"of":{"literal":"abcdef"}}}}}}}}}
+    },
+    "parameters": {},
+    "input": {},
+    "expected": {"rejection":"tooLarge"}
+  },
+  {
+    "name": "limits: oneOf may list 64 values",
+    "schema": {"record":{"v":{"list":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "list": {
+              "over": {
+                "filter": {
+                  "of": {"elements":{"of":{"member":{"of":{"input":{}},"name":"xs"}}}},
+                  "where": {
+                    "oneOf": {
+                      "member": "k",
+                      "values": [
+                        0,
+                        1,
+                        2,
+                        3,
+                        4,
+                        5,
+                        6,
+                        7,
+                        8,
+                        9,
+                        10,
+                        11,
+                        12,
+                        13,
+                        14,
+                        15,
+                        16,
+                        17,
+                        18,
+                        19,
+                        20,
+                        21,
+                        22,
+                        23,
+                        24,
+                        25,
+                        26,
+                        27,
+                        28,
+                        29,
+                        30,
+                        31,
+                        32,
+                        33,
+                        34,
+                        35,
+                        36,
+                        37,
+                        38,
+                        39,
+                        40,
+                        41,
+                        42,
+                        43,
+                        44,
+                        45,
+                        46,
+                        47,
+                        48,
+                        49,
+                        50,
+                        51,
+                        52,
+                        53,
+                        54,
+                        55,
+                        56,
+                        57,
+                        58,
+                        59,
+                        60,
+                        61,
+                        62,
+                        63
+                      ]
+                    }
+                  }
+                }
+              },
+              "element": {"asString":{"of":{"current":{}}}}
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"xs":[]},
+    "expected": {"value":{"v":[]}}
+  },
+  {
+    "name": "limits: oneOf listing 65 values is tooLarge",
+    "schema": {"record":{"v":{"list":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "list": {
+              "over": {
+                "filter": {
+                  "of": {"elements":{"of":{"member":{"of":{"input":{}},"name":"xs"}}}},
+                  "where": {
+                    "oneOf": {
+                      "member": "k",
+                      "values": [
+                        0,
+                        1,
+                        2,
+                        3,
+                        4,
+                        5,
+                        6,
+                        7,
+                        8,
+                        9,
+                        10,
+                        11,
+                        12,
+                        13,
+                        14,
+                        15,
+                        16,
+                        17,
+                        18,
+                        19,
+                        20,
+                        21,
+                        22,
+                        23,
+                        24,
+                        25,
+                        26,
+                        27,
+                        28,
+                        29,
+                        30,
+                        31,
+                        32,
+                        33,
+                        34,
+                        35,
+                        36,
+                        37,
+                        38,
+                        39,
+                        40,
+                        41,
+                        42,
+                        43,
+                        44,
+                        45,
+                        46,
+                        47,
+                        48,
+                        49,
+                        50,
+                        51,
+                        52,
+                        53,
+                        54,
+                        55,
+                        56,
+                        57,
+                        58,
+                        59,
+                        60,
+                        61,
+                        62,
+                        63,
+                        64
+                      ]
+                    }
+                  }
+                }
+              },
+              "element": {"asString":{"of":{"current":{}}}}
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"xs":[]},
+    "expected": {"rejection":"tooLarge"}
+  },
+  {
+    "name": "limits: find.maxDepth 512 (the JSON depth ceiling) is accepted",
+    "schema": {"record":{"v":{"list":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "list": {
+              "over": {"find":{"in":{"input":{}},"where":{"has":"a"},"maxDepth":512}},
+              "element": {"asString":{"of":{"first":{"of":{"member":{"of":{"current":{}},"name":"a"}}}}}}
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {},
+    "expected": {"value":{"v":[]}}
+  },
+  {
+    "name": "limits: find.maxDepth 513 is malformed",
+    "schema": {"record":{"v":{"list":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "list": {
+              "over": {"find":{"in":{"input":{}},"where":{"has":"a"},"maxDepth":513}},
+              "element": {"asString":{"of":{"first":{"of":{"member":{"of":{"current":{}},"name":"a"}}}}}}
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {},
+    "expected": {"rejection":"malformedProgram"}
+  },
+  {
+    "name": "limits: find.maxDepth 0 is malformed",
+    "schema": {"record":{"v":{"list":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "list": {
+              "over": {"find":{"in":{"input":{}},"where":{"has":"a"},"maxDepth":0}},
+              "element": {"asString":{"of":{"first":{"of":{"member":{"of":{"current":{}},"name":"a"}}}}}}
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {},
+    "expected": {"rejection":"malformedProgram"}
+  },
+  {
+    "name": "rejected: an unknown operator is unknownOperation, carrying its name",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {"record":{"v":{"optional":{"of":{"asString":{"of":{"first":{"of":{"regex":"a+"}}}}}}}}}
+    },
+    "parameters": {},
+    "input": {},
+    "expected": {"rejection":"unknownOperation","name":"regex"}
+  },
+  {
+    "name": "rejected: an operator object with two members is malformed",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {"record":{"v":{"optional":{"of":{"asString":{"of":{"first":{"of":{"input":{},"current":{}}}}}}}}}}
+    },
+    "parameters": {},
+    "input": {},
+    "expected": {"rejection":"malformedProgram"}
+  },
+  {
+    "name": "rejected: a missing operand is malformed",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {"record":{"v":{"optional":{"of":{"asString":{"of":{"first":{"of":{"member":{"of":{"input":{}}}}}}}}}}}}
+    },
+    "parameters": {},
+    "input": {},
+    "expected": {"rejection":"malformedProgram"}
+  },
+  {
+    "name": "rejected: an extra operand is malformed",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {"v":{"optional":{"of":{"asString":{"of":{"first":{"of":{"member":{"of":{"input":{}},"name":"a","x":1}}}}}}}}}
+      }
+    },
+    "parameters": {},
+    "input": {},
+    "expected": {"rejection":"malformedProgram"}
+  },
+  {
+    "name": "rejected: a non-integer index (1.0) is malformed",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {"v":{"optional":{"of":{"asString":{"of":{"first":{"of":{"element":{"of":{"input":{}},"index":1.0}}}}}}}}}
+      }
+    },
+    "parameters": {},
+    "input": {},
+    "expected": {"rejection":"malformedProgram"}
+  },
+  {
+    "name": "rejected: a repeated member name in the program is malformed (the strict route)",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "programText": "{\"languageVersion\":1,\"parameters\":[],\"output\":{\"input\":{}},\"output\":{\"input\":{}}}",
+    "parameters": {},
+    "input": {},
+    "expected": {"rejection":"malformedProgram"}
+  },
+  {
+    "name": "rejected: a parameter that is not declared is malformed",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {"record":{"v":{"optional":{"of":{"asString":{"of":{"first":{"of":{"param":"code"}}}}}}}}}
+    },
+    "parameters": {},
+    "input": {},
+    "expected": {"rejection":"malformedProgram"}
+  },
+  {
+    "name": "rejected: a ref with no let in scope is malformed",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {"record":{"v":{"optional":{"of":{"asString":{"of":{"first":{"of":{"ref":"m"}}}}}}}}}
+    },
+    "parameters": {},
+    "input": {},
+    "expected": {"rejection":"malformedProgram"}
+  },
+  {
+    "name": "rejected: a let may not shadow a let in scope",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asString": {
+                  "of": {
+                    "first": {
+                      "of": {
+                        "let": {
+                          "name": "m",
+                          "value": {"input":{}},
+                          "in": {"let":{"name":"m","value":{"input":{}},"in":{"ref":"m"}}}
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {},
+    "expected": {"rejection":"malformedProgram"}
+  },
+  {
+    "name": "rejected: a let's value does not see its own name",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {"of":{"asString":{"of":{"first":{"of":{"let":{"name":"m","value":{"ref":"m"},"in":{"ref":"m"}}}}}}}}
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {},
+    "expected": {"rejection":"malformedProgram"}
+  },
+  {
+    "name": "rejected: current outside a where, key or element is malformed",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {"record":{"v":{"optional":{"of":{"asString":{"of":{"first":{"of":{"current":{}}}}}}}}}}
+    },
+    "parameters": {},
+    "input": {},
+    "expected": {"rejection":"malformedProgram"}
+  },
+  {
+    "name": "rejected: a signal the consumer did not declare is malformed",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "signals": ["gone"],
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {"record":{"v":{"optional":{"of":{"asString":{"of":{"first":{"of":{"signal":"login"}}}}}}}}}
+    },
+    "parameters": {},
+    "input": {},
+    "expected": {"rejection":"malformedProgram"}
+  },
+  {
+    "name": "rejected: an empty label is malformed",
+    "schema": {"record":{"v":"string"}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "required": {"label":"","of":{"asString":{"of":{"first":{"of":{"member":{"of":{"input":{}},"name":"a"}}}}}}}
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {},
+    "expected": {"rejection":"malformedProgram"}
+  },
+  {
+    "name": "rejected: a label of 65 characters is malformed",
+    "schema": {"record":{"v":"string"}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "required": {
+              "label": "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+              "of": {"asString":{"of":{"first":{"of":{"member":{"of":{"input":{}},"name":"a"}}}}}}
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {},
+    "expected": {"rejection":"malformedProgram"}
+  },
+  {
+    "name": "rejected: a non-ASCII label is malformed",
+    "schema": {"record":{"v":"string"}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "required": {"label":"café","of":{"asString":{"of":{"first":{"of":{"member":{"of":{"input":{}},"name":"a"}}}}}}}
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {},
+    "expected": {"rejection":"malformedProgram"}
+  },
+  {
+    "name": "rejected: a label of exactly 64 printable ASCII characters is accepted",
+    "schema": {"record":{"v":"string"}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "required": {
+              "label": "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+              "of": {"asString":{"of":{"first":{"of":{"member":{"of":{"input":{}},"name":"a"}}}}}}
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"a":"x"},
+    "expected": {"value":{"v":"x"}}
+  },
+  {
+    "name": "rejected: coalesce with one alternative is malformed",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {"record":{"v":{"optional":{"of":{"asString":{"of":{"first":{"of":{"coalesce":[{"input":{}}]}}}}}}}}}
+    },
+    "parameters": {},
+    "input": {},
+    "expected": {"rejection":"malformedProgram"}
+  },
+  {
+    "name": "rejected: coalesce of different kinds is malformed",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "coalesce": [{"asString":{"of":{"first":{"of":{"input":{}}}}}},{"asInteger":{"of":{"first":{"of":{"input":{}}}}}}]
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {},
+    "expected": {"rejection":"malformedProgram"}
+  },
+  {
+    "name": "rejected: a coercion of many values must use first",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {"v":{"optional":{"of":{"asString":{"of":{"elements":{"of":{"member":{"of":{"input":{}},"name":"xs"}}}}}}}}}
+      }
+    },
+    "parameters": {},
+    "input": {},
+    "expected": {"rejection":"malformedProgram"}
+  },
+  {
+    "name": "rejected: a required field not wrapped in required does not match the schema, by path",
+    "schema": {"record":{"v":"string"}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {"record":{"v":{"asString":{"of":{"first":{"of":{"member":{"of":{"input":{}},"name":"a"}}}}}}}}
+    },
+    "parameters": {},
+    "input": {},
+    "expected": {"rejection":"outputDoesNotMatchSchema","path":"v"}
+  },
+  {
+    "name": "rejected: output of the wrong kind names the path through lists",
+    "schema": {"record":{"items":{"list":{"record":{"url":"url"}}}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "items": {
+            "list": {
+              "over": {"elements":{"of":{"member":{"of":{"input":{}},"name":"xs"}}}},
+              "element": {
+                "record": {
+                  "url": {
+                    "required": {
+                      "label": "url",
+                      "of": {"asString":{"of":{"first":{"of":{"member":{"of":{"current":{}},"name":"u"}}}}}}
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {},
+    "expected": {"rejection":"outputDoesNotMatchSchema","path":"items[].url"}
+  },
+  {
+    "name": "rejected: a program field the schema does not have",
+    "schema": {"record":{"v":"string"}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {"required":{"label":"v","of":{"asString":{"of":{"first":{"of":{"input":{}}}}}}}},
+          "w": {"required":{"label":"w","of":{"asString":{"of":{"first":{"of":{"input":{}}}}}}}}
+        }
+      }
+    },
+    "parameters": {},
+    "input": {},
+    "expected": {"rejection":"outputDoesNotMatchSchema","path":"w"}
+  },
+  {
+    "name": "rejected: a schema field the program does not produce",
+    "schema": {"record":{"v":"string","w":{"optional":"string"}}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {"record":{"v":{"required":{"label":"v","of":{"asString":{"of":{"first":{"of":{"input":{}}}}}}}}}}
+    },
+    "parameters": {},
+    "input": {},
+    "expected": {"rejection":"outputDoesNotMatchSchema","path":"w"}
+  },
+  {
+    "name": "rejected: a root that may be empty (an optional root) does not match",
+    "schema": {"optional":"string"},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {"optional":{"of":{"asString":{"of":{"first":{"of":{"input":{}}}}}}}}
+    },
+    "parameters": {},
+    "input": {},
+    "expected": {"rejection":"outputDoesNotMatchSchema","path":""}
+  },
+  {
+    "name": "rejected: a program that can only signal still needs a schema it can satisfy: a signal matches any schema",
+    "schema": {"record":{"v":"string"}},
+    "signals": ["boom"],
+    "program": {"languageVersion":1,"parameters":[],"output":{"signal":"boom"}},
+    "parameters": {},
+    "input": {},
+    "expected": {"failure":"signal","label":"boom"}
+  }
+]}

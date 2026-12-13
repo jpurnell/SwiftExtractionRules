@@ -1,0 +1,640 @@
+{"format": 1, "cases": [
+  {
+    "name": "input: text that is not JSON is inputMalformed",
+    "schema": {"record":{"v":"string"}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "required": {"label":"v","of":{"asString":{"of":{"first":{"of":{"member":{"of":{"input":{}},"name":"a"}}}}}}}
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "inputText": "{not json",
+    "expected": {"failure":"inputMalformed"}
+  },
+  {
+    "name": "input: a byte order mark is inputMalformed",
+    "schema": {"record":{"v":"string"}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "required": {"label":"v","of":{"asString":{"of":{"first":{"of":{"member":{"of":{"input":{}},"name":"a"}}}}}}}
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "inputText": "﻿{\"a\":\"x\"}",
+    "expected": {"failure":"inputMalformed"}
+  },
+  {
+    "name": "input: trailing garbage is inputMalformed",
+    "schema": {"record":{"v":"string"}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "required": {"label":"v","of":{"asString":{"of":{"first":{"of":{"member":{"of":{"input":{}},"name":"a"}}}}}}}
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "inputText": "{\"a\":\"x\"} x",
+    "expected": {"failure":"inputMalformed"}
+  },
+  {
+    "name": "input: an empty document is inputMalformed",
+    "schema": {"record":{"v":"string"}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "required": {"label":"v","of":{"asString":{"of":{"first":{"of":{"member":{"of":{"input":{}},"name":"a"}}}}}}}
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "inputText": "",
+    "expected": {"failure":"inputMalformed"}
+  },
+  {
+    "name": "input: over the byte limit is inputTooLarge, even though it is also not JSON",
+    "schema": {"record":{"v":"string"}},
+    "limits": {"inputBytes":5},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "required": {"label":"v","of":{"asString":{"of":{"first":{"of":{"member":{"of":{"input":{}},"name":"a"}}}}}}}
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "inputText": "not json at all",
+    "expected": {"failure":"inputTooLarge"}
+  },
+  {
+    "name": "input: exactly the byte limit is read (9 bytes)",
+    "note": "{\"a\":\"x\"} is 9 bytes.",
+    "schema": {"record":{"v":"string"}},
+    "limits": {"inputBytes":9},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "required": {"label":"v","of":{"asString":{"of":{"first":{"of":{"member":{"of":{"input":{}},"name":"a"}}}}}}}
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"a":"x"},
+    "expected": {"value":{"v":"x"}}
+  },
+  {
+    "name": "input: over the depth limit is inputTooLarge",
+    "schema": {"record":{"v":"string"}},
+    "limits": {"jsonDepth":3},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "required": {"label":"v","of":{"asString":{"of":{"first":{"of":{"member":{"of":{"input":{}},"name":"a"}}}}}}}
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "inputText": "{\"a\":[[[1]]]}",
+    "expected": {"failure":"inputTooLarge"}
+  },
+  {
+    "name": "input: over the node limit is inputTooLarge",
+    "note": "Five values: the object, the array and three numbers.",
+    "schema": {"record":{"v":"string"}},
+    "limits": {"jsonNodes":4},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "required": {"label":"v","of":{"asString":{"of":{"first":{"of":{"member":{"of":{"input":{}},"name":"a"}}}}}}}
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "inputText": "{\"a\":[1,2,3]}",
+    "expected": {"failure":"inputTooLarge"}
+  },
+  {
+    "name": "input: repeated member names are accepted, last wins",
+    "schema": {"record":{"v":"string"}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "required": {"label":"v","of":{"asString":{"of":{"first":{"of":{"member":{"of":{"input":{}},"name":"a"}}}}}}}
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "inputText": "{\"a\":\"first\",\"a\":\"last\"}",
+    "expected": {"value":{"v":"last"}}
+  },
+  {
+    "name": "input: a parameter problem is reported before the input is read",
+    "schema": {"record":{"v":"string"}},
+    "program": {
+      "languageVersion": 1,
+      "parameters": ["p"],
+      "output": {"record":{"v":{"required":{"label":"v","of":{"asString":{"of":{"first":{"of":{"param":"p"}}}}}}}}}
+    },
+    "parameters": {},
+    "inputText": "{not json",
+    "expected": {"failure":"parameterMissing","label":"p"}
+  },
+  {
+    "name": "fuel: P1 costs exactly 9 on {\"a\":\"x\"}, and 9 is enough",
+    "note": "6 nodes + 3 items consumed (by member, first, asString).",
+    "schema": {"record":{"v":"string"}},
+    "limits": {"fuel":9},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "required": {"label":"v","of":{"asString":{"of":{"first":{"of":{"member":{"of":{"input":{}},"name":"a"}}}}}}}
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"a":"x"},
+    "expected": {"value":{"v":"x"}}
+  },
+  {
+    "name": "fuel: P1 with one less is budgetExceeded",
+    "schema": {"record":{"v":"string"}},
+    "limits": {"fuel":8},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "required": {"label":"v","of":{"asString":{"of":{"first":{"of":{"member":{"of":{"input":{}},"name":"a"}}}}}}}
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"a":"x"},
+    "expected": {"failure":"budgetExceeded"}
+  },
+  {
+    "name": "fuel: zero fuel cannot even evaluate the first node",
+    "schema": {"record":{"v":"string"}},
+    "limits": {"fuel":0},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "required": {"label":"v","of":{"asString":{"of":{"first":{"of":{"member":{"of":{"input":{}},"name":"a"}}}}}}}
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"a":"x"},
+    "expected": {"failure":"budgetExceeded"}
+  },
+  {
+    "name": "fuel: running out comes before a later missing (fuel 5 stops at the sixth node)",
+    "schema": {"record":{"v":"string"}},
+    "limits": {"fuel":5},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "required": {"label":"v","of":{"asString":{"of":{"first":{"of":{"member":{"of":{"input":{}},"name":"a"}}}}}}}
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {},
+    "expected": {"failure":"budgetExceeded"}
+  },
+  {
+    "name": "fuel: with enough fuel the same input is missing",
+    "schema": {"record":{"v":"string"}},
+    "limits": {"fuel":100},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "required": {"label":"v","of":{"asString":{"of":{"first":{"of":{"member":{"of":{"input":{}},"name":"a"}}}}}}}
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {},
+    "expected": {"failure":"missing","label":"v"}
+  },
+  {
+    "name": "fuel: a list over three elements costs exactly 22",
+    "note": "5 nodes + member 1 + elements 1+3 + list 3 + 3 elements x 3.",
+    "schema": {"record":{"v":{"list":"string"}}},
+    "limits": {"fuel":22},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "list": {
+              "over": {"elements":{"of":{"member":{"of":{"input":{}},"name":"xs"}}}},
+              "element": {"asString":{"of":{"current":{}}}}
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"xs":["a","b","c"]},
+    "expected": {"value":{"v":["a","b","c"]}}
+  },
+  {
+    "name": "fuel: the list over three elements with one less is budgetExceeded",
+    "schema": {"record":{"v":{"list":"string"}}},
+    "limits": {"fuel":21},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "list": {
+              "over": {"elements":{"of":{"member":{"of":{"input":{}},"name":"xs"}}}},
+              "element": {"asString":{"of":{"current":{}}}}
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"xs":["a","b","c"]},
+    "expected": {"failure":"budgetExceeded"}
+  },
+  {
+    "name": "fuel: find charges one per node visited and one per predicate node on objects: exactly 16",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "limits": {"fuel":16},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asString": {
+                  "of": {
+                    "first": {
+                      "of": {"member":{"of":{"find":{"in":{"input":{}},"where":{"has":"tag"},"maxDepth":5}},"name":"tag"}}
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"tag":"t","k":[1,2]},
+    "expected": {"value":{"v":"t"}}
+  },
+  {
+    "name": "fuel: find with one less is budgetExceeded",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "limits": {"fuel":15},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asString": {
+                  "of": {
+                    "first": {
+                      "of": {"member":{"of":{"find":{"in":{"input":{}},"where":{"has":"tag"},"maxDepth":5}},"name":"tag"}}
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"tag":"t","k":[1,2]},
+    "expected": {"failure":"budgetExceeded"}
+  },
+  {
+    "name": "fuel: maxDepth bounds what find visits and so what it costs (depth 1 skips the two numbers: 14)",
+    "note": "The numbers are at depth 2; maxDepth 1 visits depth 0 and 1 only: root, 't', k.",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "limits": {"fuel":14},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asString": {
+                  "of": {
+                    "first": {
+                      "of": {"member":{"of":{"find":{"in":{"input":{}},"where":{"has":"tag"},"maxDepth":1}},"name":"tag"}}
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"tag":"t","k":[1,2]},
+    "expected": {"value":{"v":"t"}}
+  },
+  {
+    "name": "fuel: maxDepth 1, one less",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "limits": {"fuel":13},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asString": {
+                  "of": {
+                    "first": {
+                      "of": {"member":{"of":{"find":{"in":{"input":{}},"where":{"has":"tag"},"maxDepth":1}},"name":"tag"}}
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"tag":"t","k":[1,2]},
+    "expected": {"failure":"budgetExceeded"}
+  },
+  {
+    "name": "fuel: parseJSON charges one per 16 bytes parsed (7 bytes: 1): exactly 14",
+    "schema": {"record":{"v":{"optional":"integer"}}},
+    "limits": {"fuel":14},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asInteger": {
+                  "of": {
+                    "first": {"of":{"member":{"of":{"parseJSON":{"of":{"member":{"of":{"input":{}},"name":"s"}}}},"name":"a"}}}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"s":"{\"a\":1}"},
+    "expected": {"value":{"v":1}}
+  },
+  {
+    "name": "fuel: parseJSON with one less is budgetExceeded",
+    "schema": {"record":{"v":{"optional":"integer"}}},
+    "limits": {"fuel":13},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asInteger": {
+                  "of": {
+                    "first": {"of":{"member":{"of":{"parseJSON":{"of":{"member":{"of":{"input":{}},"name":"s"}}}},"name":"a"}}}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"s":"{\"a\":1}"},
+    "expected": {"failure":"budgetExceeded"}
+  },
+  {
+    "name": "fuel: parseJSON of 17 bytes costs 2 for the parse, so 15",
+    "note": "{\"a\":1,\"bbbbb\":2} is 17 bytes: ceil(17/16) = 2.",
+    "schema": {"record":{"v":{"optional":"integer"}}},
+    "limits": {"fuel":15},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asInteger": {
+                  "of": {
+                    "first": {"of":{"member":{"of":{"parseJSON":{"of":{"member":{"of":{"input":{}},"name":"s"}}}},"name":"a"}}}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"s":"{\"a\":1,\"bbbbb\":2}"},
+    "expected": {"value":{"v":1}}
+  },
+  {
+    "name": "fuel: parseJSON of 17 bytes, one less",
+    "schema": {"record":{"v":{"optional":"integer"}}},
+    "limits": {"fuel":14},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asInteger": {
+                  "of": {
+                    "first": {"of":{"member":{"of":{"parseJSON":{"of":{"member":{"of":{"input":{}},"name":"s"}}}},"name":"a"}}}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"s":"{\"a\":1,\"bbbbb\":2}"},
+    "expected": {"failure":"budgetExceeded"}
+  },
+  {
+    "name": "fuel: stringAfterKey charges one per 64 bytes scanned (64 bytes: 1): exactly 12",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "limits": {"fuel":12},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asString": {"of":{"first":{"of":{"stringAfterKey":{"in":{"member":{"of":{"input":{}},"name":"t"}},"key":"k"}}}}}
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"t":"\"k\":\"v\"                                                         "},
+    "expected": {"value":{"v":"v"}}
+  },
+  {
+    "name": "fuel: stringAfterKey of 65 bytes costs 2 for the scan, so 12 is one short",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "limits": {"fuel":12},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asString": {"of":{"first":{"of":{"stringAfterKey":{"in":{"member":{"of":{"input":{}},"name":"t"}},"key":"k"}}}}}
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"t":"\"k\":\"v\"                                                          "},
+    "expected": {"failure":"budgetExceeded"}
+  },
+  {
+    "name": "fuel: stringAfterKey of 65 bytes with 13",
+    "schema": {"record":{"v":{"optional":"string"}}},
+    "limits": {"fuel":13},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "optional": {
+              "of": {
+                "asString": {"of":{"first":{"of":{"stringAfterKey":{"in":{"member":{"of":{"input":{}},"name":"t"}},"key":"k"}}}}}
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"t":"\"k\":\"v\"                                                          "},
+    "expected": {"value":{"v":"v"}}
+  },
+  {
+    "name": "fuel: more fuel never changes the value (monotonic): 22 and 22,000 agree",
+    "schema": {"record":{"v":{"list":"string"}}},
+    "limits": {"fuel":22000},
+    "program": {
+      "languageVersion": 1,
+      "parameters": [],
+      "output": {
+        "record": {
+          "v": {
+            "list": {
+              "over": {"elements":{"of":{"member":{"of":{"input":{}},"name":"xs"}}}},
+              "element": {"asString":{"of":{"current":{}}}}
+            }
+          }
+        }
+      }
+    },
+    "parameters": {},
+    "input": {"xs":["a","b","c"]},
+    "expected": {"value":{"v":["a","b","c"]}}
+  }
+]}
