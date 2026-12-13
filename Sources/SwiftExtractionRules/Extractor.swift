@@ -1,10 +1,12 @@
+import Foundation
+
 /// A program that has been checked against a schema, a set of signals and limits, and is fit to be run.
 ///
 /// Creating an `Extractor` is how a consumer decides whether to accept a rule set: the initializer throws the first
 /// reason the program must not be used, before anything is evaluated, so a rejected update never replaces working
 /// rules. An `Extractor` holds only immutable values and is `Sendable`.
 ///
-/// Running an extractor (`run`) and running its golden cases are Phase 2b and do not exist yet.
+/// ``run(_:parameters:)-(Data,_)`` evaluates a document. Creating an extractor also runs the consumer's golden cases.
 public struct Extractor: Sendable {
     /// The validated program.
     public let program: Program
@@ -14,8 +16,7 @@ public struct Extractor: Sendable {
     public let signals: Set<String>
     /// The limits the program was validated against, and will be run under.
     public let limits: ExtractionLimits
-    /// The consumer's golden cases, stored as given. **They are not run in this phase**: there is no evaluator yet.
-    /// Running them at acceptance, and refusing with ``ExtractionRejection/goldenCaseFailed(name:)``, is Phase 2b.
+    /// The consumer's golden cases. They were run when this extractor was created and all passed.
     public let golden: [GoldenCase]
 
     /// Validates `program` and returns an extractor for it, or throws the first reason it must not be used.
@@ -35,7 +36,9 @@ public struct Extractor: Sendable {
     ///   - schema: The output type the consumer requires. The root must be a value, not `.optional`.
     ///   - signals: The signal names the consumer handles.
     ///   - limits: The consumer's limits.
-    ///   - golden: Cases to run at acceptance. Stored, not run, in this phase.
+    ///   - golden: The consumer's cases, run at acceptance in the order given. A case whose actual result (a value or a
+    ///     failure) differs from its expected one is refused with ``ExtractionRejection/goldenCaseFailed(name:)``, so a
+    ///     rule set that no longer reads the consumer's own examples never replaces the one that does.
     public init(
         _ program: Program,
         schema: Schema,
@@ -49,5 +52,124 @@ public struct Extractor: Sendable {
         self.signals = signals
         self.limits = limits
         self.golden = golden
+        for testCase in golden {
+            let actual = execute(testCase.input, parameters: testCase.parameters).result
+            guard actual == testCase.expected else { throw .goldenCaseFailed(name: testCase.name) }
+        }
+    }
+}
+
+extension Extractor {
+    /// Reads `input` as JSON and evaluates the program over it.
+    ///
+    /// The steps, in this order, each ending the call with the failure it names:
+    /// 1. every declared parameter must be in `parameters` (the first missing one in declaration order is
+    ///    ``ExtractionFailure/parameterMissing(_:)``), before the input is read;
+    /// 2. the input is read with the bounded reader, a repeated member resolving to the last
+    ///    (``ExtractionFailure/inputTooLarge`` or ``ExtractionFailure/inputMalformed``);
+    /// 3. the program is evaluated under ``limits``: failures arise in evaluation order, fuel is charged before the work
+    ///    it pays for, and nothing partial is ever returned. See <doc:WritingExtractionRules>.
+    ///
+    /// The call is pure and deterministic: the same extractor, input and parameters give the same result, and nothing is
+    /// retained between calls. It never crashes on any input: the worst a hostile input or program can do is
+    /// ``ExtractionFailure/budgetExceeded`` or ``ExtractionFailure/inputTooLarge``.
+    ///
+    /// - Parameters:
+    ///   - input: The document, as JSON text in UTF-8.
+    ///   - parameters: A value for every parameter the program declares. Extra entries are ignored.
+    /// - Returns: A value that matches the extractor's ``schema``.
+    /// - Throws: An ``ExtractionFailure``. A failure carries a rule's label or a signal name, never text from the input.
+    public func run(_ input: Data, parameters: [String: String] = [:]) throws(ExtractionFailure) -> ExtractedValue {
+        try execute(input, parameters: parameters).result.get()
+    }
+
+    /// Evaluates the program over a document that is already parsed.
+    ///
+    /// The value is checked first against the extractor's limits (nesting of ``ExtractionLimits/jsonDepth``, at most
+    /// ``ExtractionLimits/jsonNodes`` values, no string over ``ExtractionLimits/stringBytes`` bytes): a value over one is
+    /// ``ExtractionFailure/inputTooLarge``, exactly as the same document given as bytes would be. Everything else is as
+    /// in ``run(_:parameters:)-(Data,_)``.
+    ///
+    /// - Parameters:
+    ///   - input: The document.
+    ///   - parameters: A value for every parameter the program declares. Extra entries are ignored.
+    /// - Returns: A value that matches the extractor's ``schema``.
+    /// - Throws: An ``ExtractionFailure``.
+    public func run(_ input: JSONValue, parameters: [String: String] = [:]) throws(ExtractionFailure) -> ExtractedValue {
+        try execute(input, parameters: parameters).result.get()
+    }
+
+    /// The parameters are checked first, in declaration order.
+    private func firstMissingParameter(_ parameters: [String: String]) -> String? {
+        program.parameters.first { parameters[$0] == nil }
+    }
+
+    /// Evaluates over bytes and reports the fuel spent, which is what a test needs to pin the cost model.
+    func execute(
+        _ input: Data,
+        parameters: [String: String] = [:]
+    ) -> (result: Result<ExtractedValue, ExtractionFailure>, fuelUsed: Int) {
+        if let missing = firstMissingParameter(parameters) { return (.failure(.parameterMissing(missing)), 0) }
+        let document: JSONValue
+        do throws(ExtractionFailure) {
+            document = try BoundedJSON.read(input, limits: limits)
+        } catch {
+            return (.failure(error), 0)
+        }
+        return evaluate(document, parameters: parameters)
+    }
+
+    /// Evaluates over a parsed value after checking its size, and reports the fuel spent.
+    func execute(
+        _ input: JSONValue,
+        parameters: [String: String] = [:]
+    ) -> (result: Result<ExtractedValue, ExtractionFailure>, fuelUsed: Int) {
+        if let missing = firstMissingParameter(parameters) { return (.failure(.parameterMissing(missing)), 0) }
+        guard JSONSize.fits(input, limits: limits) else { return (.failure(.inputTooLarge), 0) }
+        return evaluate(input, parameters: parameters)
+    }
+
+    private func evaluate(
+        _ document: JSONValue,
+        parameters: [String: String]
+    ) -> (result: Result<ExtractedValue, ExtractionFailure>, fuelUsed: Int) {
+        var evaluator = Evaluator(limits: limits, root: document, parameters: parameters)
+        do throws(ExtractionFailure) {
+            let value = try evaluator.evaluate(program)
+            return (.success(value), evaluator.fuelUsed)
+        } catch {
+            return (.failure(error), evaluator.fuelUsed)
+        }
+    }
+}
+
+/// Whether a parsed value is within the reader's limits, found without recursion.
+enum JSONSize {
+    /// `true` if `value` nests at most `jsonDepth` containers deep, holds at most `jsonNodes` values, and has no string
+    /// (value or member name) over `stringBytes` bytes. Counts exactly as `BoundedJSON` does.
+    static func fits(_ value: JSONValue, limits: ExtractionLimits) -> Bool {
+        let maxDepth = limits.effectiveJSONDepth
+        var nodes = 0
+        var stack: [(value: JSONValue, depth: Int)] = [(value, 0)]
+        while let (current, depth) = stack.popLast() {
+            nodes += 1
+            guard nodes <= limits.jsonNodes else { return false }
+            switch current {
+            case .string(let text):
+                guard text.utf8.count <= limits.stringBytes else { return false }
+            case .array(let elements):
+                guard depth < maxDepth else { return false }
+                for element in elements { stack.append((element, depth + 1)) }
+            case .object(let members):
+                guard depth < maxDepth else { return false }
+                for member in members {
+                    guard member.name.utf8.count <= limits.stringBytes else { return false }
+                    stack.append((member.value, depth + 1))
+                }
+            case .null, .bool, .number:
+                break
+            }
+        }
+        return true
     }
 }

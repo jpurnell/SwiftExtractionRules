@@ -447,10 +447,10 @@ struct ValidatorTypeTests {
         #expect(rejection(of: .required(label: "l", of: .nonEmpty(of: .list(over: .input, element: .asString(of: .current)))), schema: .list(.string)) == nil)
     }
 
-    @Test("the golden cases are stored, and are not run in this phase")
+    @Test("the golden cases are kept as given once they have passed")
     func goldenStored() throws {
-        let golden = GoldenCase(name: "g", input: Data("{}".utf8), parameters: ["a": "b"], expected: .success(.string("x")))
-        // A golden case whose expectation could never hold is still accepted: running them is Phase 2b.
+        // `chain(1)` reads a string from the first of the input: `{}` is present but not a string, so it is a wrong-typed "s".
+        let golden = GoldenCase(name: "g", input: Data("{}".utf8), parameters: ["a": "b"], expected: .failure(.wrongType(label: "s")))
         let extractor = try Extractor(Program(languageVersion: 1, parameters: [], output: chain(1)), schema: .string, golden: [golden, golden])
         #expect(extractor.golden == [golden, golden])
         #expect(extractor.schema == .string)

@@ -41,8 +41,10 @@ public indirect enum Schema: Sendable, Equatable {
 
 /// A known-good input and what a rule set must produce from it, kept by the consumer and run at acceptance.
 ///
-/// In this phase golden cases are stored by ``Extractor`` and not run: there is no evaluator yet, and running them is
-/// Phase 2b.
+/// ``Extractor/init(_:schema:signals:limits:golden:)`` runs every golden case before it accepts a program; a case whose
+/// actual result differs from ``expected`` refuses the program with ``ExtractionRejection/goldenCaseFailed(name:)``. The
+/// expected result may itself be a failure (a case that pins "this page is the login page"), and then the actual failure
+/// must be equal to it.
 public struct GoldenCase: Sendable, Equatable {
     /// A name for the case, used when it fails.
     public let name: String
