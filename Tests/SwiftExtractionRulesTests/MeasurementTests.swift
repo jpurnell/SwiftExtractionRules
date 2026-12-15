@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SwiftExtractionRules
+import ExtractionProbeSupport
 
 /// `Extractor.measure` runs the program and reports what it cost, so a consumer can calibrate its limits from real
 /// documents without reaching into the package. The expected costs are hand-computed from the article's cost table.
@@ -74,4 +75,42 @@ private extension Result {
         if case .success = self { return true }
         return false
     }
+}
+
+/// The memory probe measures the reference workload from `ExtractionProbeSupport`; these keep it the same workload the
+/// in-suite tests build with their own builders.
+@Suite("Memory probe: the reference workload is the in-suite workload")
+struct ProbeWorkloadTests {
+    @Test("the probe's program text is exactly the in-suite reference program")
+    func programIsTheSame() {
+        #expect(ReferenceDocument.programText == programText(HeavyTests.referenceProgramText, parameters: ["code"]))
+    }
+
+    @Test("the probe's schema and parameter are the in-suite ones, and the probe's extractor finds the entry")
+    func schemaAndRun() throws {
+        #expect(ReferenceDocument.schema == HeavyTests.evaluatorSchema)
+        let extractor = try ReferenceDocument.extractor()
+        let measurement = extractor.measure(ReferenceDocument.realistic(bytes: 1 << 20), parameters: ReferenceDocument.parameters)
+        guard case .success(.record(let record)) = measurement.result else {
+            Issue.record("expected a value, got \(measurement.result)")
+            return
+        }
+        #expect(record["code"] == .string("C777x"))
+    }
+
+    @Test("the generator is deterministic and the named documents are the sizes they say")
+    func documents() throws {
+        #expect(ReferenceDocument.realistic(bytes: 1 << 20) == ReferenceDocument.realistic(bytes: 1 << 20))
+        let eight = try #require(ReferenceDocument.document(named: "realistic-8mib"))
+        #expect(eight.count == 8_387_917, "the reference document is pinned byte for byte by its length (and was checked equal to the original generator's output)")
+        let one = try #require(ReferenceDocument.document(named: "realistic-1mib"))
+        #expect(one.count > 1_000_000 && one.count <= 1 << 20)
+        #expect(ReferenceDocument.document(named: "nope") == nil)
+    }
+}
+
+extension HeavyTests {
+    /// The in-suite reference program text (built with the test builders), for comparison with the probe's.
+    static var referenceProgramText: String { EvaluatorMemoryTests.program }
+    static var evaluatorSchema: Schema { EvaluatorMemoryTests.schema }
 }

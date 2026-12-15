@@ -7,6 +7,23 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- **A durable memory probe.** `extraction-probe`, an internal executable target (not a product; no public API change), measures
+  the extractor over the reference document in a fresh process and prints one result line (`probe=1`): peak resident size
+  (`ru_maxrss`, normalised to bytes) before and after, `delta`, `run_delta`, a cross-check (Darwin physical-footprint peak, or
+  `VmHWM` on Linux), fuel, seconds, configuration, OS and architecture. Options `--document`, `--file` and
+  `--selftest-allocate <MiB>` (the meter's own validation against a known allocation). `ExtractionProbeTests` launches it as a
+  child process five times and asserts the minimum against the ceilings in `ProbeBudget.swift` (release: `run_delta` under
+  40 MB, `delta` under 50 MB; debug: a sanity bound only); it is skipped, visibly, on iOS and visionOS. On Linux the probe's
+  baseline is `VmHWM`, not `ru_maxrss`, because `ru_maxrss` is inherited across `exec` (a probe launched by a large test runner
+  would start with the runner's peak); the line reports `inherited` and `contaminated` so that case is never silent.
+
+### Changed
+- The in-suite absolute footprint assertions (`EvaluatorMemoryTests.memory`, `PerformanceTests.memory`) moved to the probe test;
+  the in-suite tests still run the workload and print their figure. The reference document generator is shared (internal
+  `ExtractionProbeSupport` target) and now builds into a reserved buffer: byte-identical output, without the tens of megabytes
+  of scaffolding the old generator left in the process.
+
 ### Changed
 - **BREAKING (pre-1.0, deliberate): `PageRecipe.ready` is now `[ReadyCondition]?`, an optional list of conditions any of which
   makes the page ready (Phase 3c).** It was `ReadyCondition?`. A single condition could not say "or", and a real app's

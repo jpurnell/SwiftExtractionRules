@@ -23,6 +23,10 @@ status:
   guidelinesPath: "."
   masterPlanPath: project/master_plan.md
 
+# The test target's one process-spawning file, which bounds the wait and drains the output (see its header).
+boundedIO:
+  kernelPath: Tests/ExtractionProbeTests/ProcessRunner.swift
+
 disclosure:
   enforcement: enforce    # off | advisory | enforce. See rules/public_by_construction.md
 

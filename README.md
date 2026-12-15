@@ -37,6 +37,31 @@ swift test
 
 After cloning, run `./scripts/bootstrap.sh` once to enable the commit hooks.
 
+## Development: the memory probe
+
+Memory is budgeted in a **fresh process**, because an in-suite measurement reads near zero: earlier tests grow the heap and the
+allocator keeps the freed pages. `extraction-probe` (an internal executable target, not a product; the package's products are
+unchanged) builds the reference document (8 MiB of platform-shaped JSON, the generator in the internal `ExtractionProbeSupport`
+target), runs the extractor once, and prints **one** result line of `key=value` pairs (`probe=1` is the format version):
+
+```bash
+swift run -c release extraction-probe                       # the reference document
+swift run -c release extraction-probe --file snapshot.json  # a real captured snapshot (the path is never printed)
+swift run -c release extraction-probe --selftest-allocate 64  # validate the meter against a known allocation
+```
+
+The metric is the peak resident size (`ru_maxrss`, normalised to bytes: the kernel reports bytes on macOS and kilobytes on
+Linux), read before the document is built and after the run. It is a high-water mark, so a delta is the growth of the peak,
+which is the right figure for a peak budget. `delta` is the whole job (input included); `run_delta` is the extractor's own
+growth with the input already held. A second reading (the Darwin physical-footprint peak on macOS, `VmHWM` on Linux) is printed as `xcheck_*`.
+
+`swift test` launches the probe as a child process five times and asserts the **minimum** against the ceilings in
+`Tests/ExtractionProbeTests/ProbeBudget.swift` (the one file that holds them, with how they were calibrated): in a release
+build `run_delta` under 40 MB and `delta` under 50 MB; in a debug build the figure is recorded and only a sanity bound is
+asserted. On iOS and visionOS, which cannot spawn processes, the test is reported as skipped. Run `swift test -c release` for the
+budget itself. The test finds the executable beside the test bundle in the build products directory and fails (never skips) if
+it is not there.
+
 ## License
 
 MIT — see [LICENSE](LICENSE).
