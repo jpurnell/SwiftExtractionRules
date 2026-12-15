@@ -43,6 +43,7 @@ struct PerformanceTests {
             best = min(best, Double(elapsed.components.seconds) + Double(elapsed.components.attoseconds) / 1e18)
         }
         print("PERF 8MiB parse best-of-3 seconds: \(best)")
+        // Budget: moves to the resource probe (see the 1.0 checklist)
         #if DEBUG
         #expect(best < 8.0, "debug build bound; release target is 1.5 s")
         #else
@@ -75,6 +76,7 @@ struct PerformanceTests {
         let peak = highest.withLock { $0 }
         let delta = peak > baseline ? peak - baseline : 0
         print("MEMORY 8MiB footprint delta MB: \(Double(delta) / 1_000_000)")
+        // Budget: moves to the resource probe (see the 1.0 checklist)
         #expect(delta < 40_000_000)
         withExtendedLifetime(result) {}
         #endif

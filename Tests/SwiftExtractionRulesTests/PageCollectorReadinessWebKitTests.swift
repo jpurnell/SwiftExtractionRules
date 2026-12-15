@@ -25,12 +25,27 @@ extension PageHarness {
         return text
     }
 
-    /// What a polling reader does: run the collector again until it returns a snapshot or the time is up. Returns the
-    /// snapshot and how many calls it took.
+    /// Runs the page's own `window.__hydrate()`, the on-demand stand-in for the late arrival of the page's data. A test
+    /// that asserts "not ready yet" does so before calling it, so the assertion never depends on how fast a machine is.
+    func hydrate() async throws {
+        _ = try await evaluate("window.__hydrate(); return null;")
+    }
+
+    /// What a polling reader does: run the collector again until it returns a snapshot, the time is up, or `maxCalls`
+    /// calls have been made. Returns the snapshot and how many calls it took.
+    ///
+    /// - Parameters:
+    ///   - hydrateAfterCalls: when given, the page is hydrated (see ``hydrate()``) once the poll has made that many calls
+    ///     without a snapshot, so a snapshot cannot come before call `hydrateAfterCalls + 1`, and does on it.
+    ///   - maxCalls: a bound on the number of calls, for a poll that is meant never to succeed: it ends on a count, not on
+    ///     elapsed time, so how many calls it made does not depend on the machine.
+    ///   - timeout: only a safety net for the eventual-success case, generous because a loaded machine is slow.
     func poll(
         _ recipe: PageRecipe,
         parameters: [String: String] = [:],
-        timeout: Duration = .seconds(8)
+        hydrateAfterCalls: Int? = nil,
+        maxCalls: Int? = nil,
+        timeout: Duration = .seconds(60)
     ) async throws -> (snapshot: String?, calls: Int) {
         let clock = ContinuousClock()
         let deadline = clock.now + timeout
@@ -38,22 +53,25 @@ extension PageHarness {
         repeat {
             calls += 1
             if let text = try await collectOnce(recipe, parameters: parameters) { return (text, calls) }
-            try await Task.sleep(for: .milliseconds(50))
+            if calls == hydrateAfterCalls { try await hydrate() }
+            if let maxCalls, calls >= maxCalls { break }
+            try await Task.sleep(for: .milliseconds(20))
         } while clock.now < deadline
         return (nil, calls)
     }
 }
 
-private func lateBlockPage(delay: Int = 400, text: String = #"{"id":"late1","title":"Late"}"#) -> String {
+/// A page whose JSON block is added when the test calls `window.__hydrate()`, not by a timer.
+private func lateBlockPage(text: String = #"{"id":"late1","title":"Late"}"#) -> String {
     """
     <!doctype html><html><head><title>t</title></head><body><p id="shell">shell</p>
     <script>
     window.__hit = 0;
-    setTimeout(function () {
+    window.__hydrate = function () {
       var s = document.createElement('script');
       s.type = 'application/json'; s.id = 'late'; s.textContent = '\(text)';
       document.body.appendChild(s);
-    }, \(delay));
+    };
     </script></body></html>
     """
 }
@@ -91,9 +109,10 @@ struct PageCollectorReadinessWebKitTests {
         let harness = try await loaded(lateBlockPage())
         let recipe = pageRecipe(blocks: ["script#late"], ready: readyCondition("script#late", contains: "late1"))
         #expect(try await harness.collectOnce(recipe) == nil)
-        let polled = try await harness.poll(recipe)
+        // Not ready for as many calls as we like, until the page hydrates; ready on the call after.
+        let polled = try await harness.poll(recipe, hydrateAfterCalls: 3)
         let text = try #require(polled.snapshot)
-        #expect(polled.calls >= 1)
+        #expect(polled.calls == 4)
         let result = try readSnapshot(text)
         #expect(result.blocks == [#"{"id":"late1","title":"Late"}"#])
         #expect(result.keys == ["path", "blocks", "scripts", "dom"])
@@ -105,14 +124,14 @@ struct PageCollectorReadinessWebKitTests {
     func lateText() async throws {
         let html = """
         <!doctype html><html><body><p id="s">loading</p><script>
-        setTimeout(function () { document.getElementById('s').textContent = 'hydrated: abc123'; }, 400);
+        window.__hydrate = function () { document.getElementById('s').textContent = 'hydrated: abc123'; };
         </script></body></html>
         """
         let harness = try await loaded(html)
         let recipe = pageRecipe(reads: [domRead("s", "#s", .text)], ready: readyCondition("#s", contains: "hydrated"))
         #expect(try await harness.collectOnce(recipe) == nil)
-        let polled = try await harness.poll(recipe)
-        #expect(polled.calls > 1)
+        let polled = try await harness.poll(recipe, hydrateAfterCalls: 2)
+        #expect(polled.calls == 3)
         #expect(try readSnapshot(try #require(polled.snapshot)).dom == ["s": .some("hydrated: abc123")])
     }
 
@@ -120,9 +139,12 @@ struct PageCollectorReadinessWebKitTests {
     func neverReady() async throws {
         let harness = try await loaded(lateBlockPage(text: #"{"id":"other"}"#))
         let never = pageRecipe(blocks: ["script#late"], ready: readyCondition("script#late", contains: "late1"))
-        let polled = try await harness.poll(never, timeout: .milliseconds(1_200))
-        #expect(polled.snapshot == nil)
-        #expect(polled.calls > 3)
+        // Before it hydrates there is no block at all; after, the block holds another id. Neither is ever ready.
+        let before = try await harness.poll(never, maxCalls: 4)
+        #expect(before.snapshot == nil && before.calls == 4)
+        try await harness.hydrate()
+        let polled = try await harness.poll(never, maxCalls: 6)
+        #expect(polled.snapshot == nil && polled.calls == 6)
         // Control: the substring the page does get makes the same selector ready.
         let control = pageRecipe(blocks: ["script#late"], ready: readyCondition("script#late", contains: "other"))
         #expect(try await harness.poll(control).snapshot?.contains("other") == true)
@@ -386,7 +408,11 @@ struct PageCollectorReadinessWebKitTests {
 
     // MARK: (h) end to end
 
-    @Test("end to end: a late-hydration page, the polled collector, the snapshot, a program that uses the video sizes, a record")
+    /// The one test that uses a real `setTimeout`, as a realism check of the whole path. Because a timer is machine
+    /// speed, it asserts only **eventual** success, within a generous timeout: nothing about the first call and nothing
+    /// about how many calls it took (on a loaded machine the timer can fire before the first call). Every other late
+    /// hydration test drives the page with `window.__hydrate()` and so is deterministic.
+    @Test("end to end, with a real timer: a late-hydration page, the polled collector, the snapshot, a program that uses the video sizes, a record")
     func endToEnd() async throws {
         let html = """
         <!doctype html><html><body><p id="shell">loading</p>
@@ -410,7 +436,7 @@ struct PageCollectorReadinessWebKitTests {
         )
         try RecipeValidator.validate(recipe)
         // Not ready for the wrong code however long we wait, ready for the right one.
-        #expect(try await harness.poll(recipe, parameters: ["code": "zz"], timeout: .milliseconds(900)).snapshot == nil)
+        #expect(try await harness.poll(recipe, parameters: ["code": "zz"], maxCalls: 5).snapshot == nil)
         let polled = try await harness.poll(recipe, parameters: ["code": "x1"])
         let snapshotText = try #require(polled.snapshot)
 

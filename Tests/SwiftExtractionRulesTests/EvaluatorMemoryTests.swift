@@ -63,6 +63,7 @@ struct EvaluatorMemoryTests {
         }
         #expect(candidates.count == 2)
         print("EVALUATOR 8MiB read + evaluate best-of-3 seconds: \(best), fuel \(outcome?.fuelUsed ?? -1) of \(ExtractionLimits.standard.fuel)")
+        // Budget: moves to the resource probe (see the 1.0 checklist)
         #if DEBUG
         #expect(best < 12.0, "debug build bound")
         #else
@@ -101,6 +102,7 @@ struct EvaluatorMemoryTests {
         let peak = highest.withLock { $0 }
         let delta = peak > baseline ? peak - baseline : 0
         print("EVALUATOR MEMORY 8MiB read + evaluate: footprint delta MB \(Double(delta) / 1_000_000)")
+        // Budget: moves to the resource probe (see the 1.0 checklist)
         #expect(delta < 40_000_000, "the proposal's budget is 40 MB")
         #endif
     }
@@ -113,11 +115,18 @@ struct EvaluatorMemoryTests {
         // The allocator keeps freed pages, so the footprint after one call is not the starting size; what must hold is
         // that further calls add nothing.
         for _ in 0..<2 { _ = extractor.execute(data, parameters: ["code": "C777x"]) }
-        let settled = try #require(physicalFootprint()).current
-        for _ in 0..<8 { _ = extractor.execute(data, parameters: ["code": "C777x"]) }
-        let after = try #require(physicalFootprint()).current
-        print("EVALUATOR MEMORY repeated: footprint growth over 8 more calls MB \(Double(after > settled ? after - settled : 0) / 1_000_000)")
-        #expect(after < settled + 16_000_000, "eight more evaluations must not add to the footprint")
+        // The footprint is the whole process's, so other work in the process (a parallel suite, a loaded machine) adds noise
+        // that is not a leak. A leak shows in EVERY round of eight calls and noise does not, so the assertion is on the
+        // smallest growth of three rounds: the bound is unchanged (16 MB), and a real per-call leak still fails it.
+        var smallest = UInt64.max
+        for _ in 0..<3 {
+            let settled = try #require(physicalFootprint()).current
+            for _ in 0..<8 { _ = extractor.execute(data, parameters: ["code": "C777x"]) }
+            let after = try #require(physicalFootprint()).current
+            smallest = min(smallest, after > settled ? after - settled : 0)
+        }
+        print("EVALUATOR MEMORY repeated: smallest footprint growth over 8 more calls MB \(Double(smallest) / 1_000_000)")
+        #expect(smallest < 16_000_000, "eight more evaluations must not add to the footprint")
         #endif
     }
 }

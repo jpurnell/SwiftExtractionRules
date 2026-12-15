@@ -176,6 +176,7 @@ struct CalibrationTests {
             }
             // Headroom: the workload at the largest document costs well under the default fuel (it is 55% of it).
             #expect(measured.fuel * 100 < ExtractionLimits.standard.fuel * 60, "\(nodes) nodes: \(measured.fuel) of \(ExtractionLimits.standard.fuel)")
+            // Budget: moves to the resource probe (see the 1.0 checklist)
             #expect(measured.seconds / Double(measured.fuel) * 1e9 < Self.nanosecondsPerFuelBound)
         }
     }
@@ -316,6 +317,7 @@ struct DearestUnitTests {
             #expect(measured.fuel > 0, "\(probe.name)")
             // One microsecond per unit is what lets the default fuel be used up in about a second; a debug build is
             // allowed forty times that (byte loops are not optimised).
+            // Budget: moves to the resource probe (see the 1.0 checklist)
             #expect(nanoseconds < Self.nanosecondsBound, "\(probe.name): \(nanoseconds) ns per unit of fuel")
         }
     }

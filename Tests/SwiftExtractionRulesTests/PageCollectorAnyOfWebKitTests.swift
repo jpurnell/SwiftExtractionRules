@@ -12,16 +12,16 @@ private let shellPage = """
 <!doctype html><html><head><title>t</title></head><body><p id="shell">shell</p><p id="who">Posted by Jane_01</p></body></html>
 """
 
-/// A page whose JSON block, holding `code`, is added after `delay` milliseconds.
-private func hydratingPage(code: String = "abc", delay: Int = 400) -> String {
+/// A page whose JSON block, holding `code`, is added when the test calls `window.__hydrate()`, not by a timer.
+private func hydratingPage(code: String = "abc") -> String {
     """
     <!doctype html><html><head><title>t</title></head><body><p id="shell">shell</p>
     <script>
-    setTimeout(function () {
+    window.__hydrate = function () {
       var s = document.createElement('script');
       s.type = 'application/json'; s.textContent = '{"code":"\(code)","title":"Late"}';
       document.body.appendChild(s);
-    }, \(delay));
+    };
     </script></body></html>
     """
 }
@@ -167,7 +167,7 @@ struct PageCollectorAnyOfWebKitTests {
         // Control: the JSON condition alone never holds on this page, however many times it is asked.
         let jsonOnly = pageRecipe(ready: readyCondition(jsonBlock, contains: codeSubstring))
         #expect(try await harness.collectOnce(jsonOnly, parameters: ["code": "abc"]) == nil)
-        #expect(try await harness.poll(jsonOnly, parameters: ["code": "abc"], timeout: .milliseconds(600)).snapshot == nil)
+        #expect(try await harness.poll(jsonOnly, parameters: ["code": "abc"], maxCalls: 4).snapshot == nil)
     }
 
     // MARK: (c) late hydration through the list
@@ -177,13 +177,15 @@ struct PageCollectorAnyOfWebKitTests {
         let recipe = pageRecipe(blocks: [jsonBlock], anyOf: [pathCondition("/accounts/login"), readyCondition(jsonBlock, contains: codeSubstring)])
         let harness = try await loaded(hydratingPage())
         #expect(try await harness.collectOnce(recipe, parameters: ["code": "abc"]) == nil)
-        let polled = try await harness.poll(recipe, parameters: ["code": "abc"])
+        let polled = try await harness.poll(recipe, parameters: ["code": "abc"], hydrateAfterCalls: 3)
+        #expect(polled.calls == 4)
         let result = try readSnapshot(try #require(polled.snapshot))
         #expect(result.blocks == [#"{"code":"abc","title":"Late"}"#])
         #expect(result.path == "/p/abc/")
         // Control: a page that never gets that code is never ready.
         let other = try await loaded(hydratingPage(code: "other"))
-        #expect(try await other.poll(recipe, parameters: ["code": "abc"], timeout: .milliseconds(1_200)).snapshot == nil)
+        try await other.hydrate()
+        #expect(try await other.poll(recipe, parameters: ["code": "abc"], maxCalls: 5).snapshot == nil)
     }
 
     // MARK: (d) any-of semantics
@@ -355,7 +357,8 @@ struct PageCollectorAnyOfWebKitTests {
         // 2. A page that fills itself in: not ready first, then ready with the block.
         let late = try await loaded(hydratingPage())
         #expect(try await late.collectOnce(recipe, parameters: parameters) == nil)
-        let latePoll = try await late.poll(recipe, parameters: parameters)
+        let latePoll = try await late.poll(recipe, parameters: parameters, hydrateAfterCalls: 2)
+        #expect(latePoll.calls == 3)
         #expect(try record(latePoll.snapshot) == .record(["path": .string("/p/abc/"), "title": .string("Late")]))
 
         // 3. A page that offers only a video: ready as soon as it is there, with no block to read.
@@ -366,7 +369,7 @@ struct PageCollectorAnyOfWebKitTests {
 
         // Control: a page with none of the three is not ready.
         let none = try await loaded(shellPage, path: "/embed/abc/")
-        #expect(try await none.poll(recipe, parameters: parameters, timeout: .milliseconds(500)).snapshot == nil)
+        #expect(try await none.poll(recipe, parameters: parameters, maxCalls: 3).snapshot == nil)
     }
 }
 #endif

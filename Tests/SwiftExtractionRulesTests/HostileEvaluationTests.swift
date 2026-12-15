@@ -297,14 +297,19 @@ struct HostileEvaluationTests {
                 + #","then":"# + C.lit(1) + #","else":"# + C.lit(0) + "}}}}"
         ))
         let program = C.record([("v", #"{"optional":{"of":"# + C.asString(C.first(C.member(all, "id"))) + "}}")])
+        // The bounds below (60 s debug, 15 s release) are ten times what they were (6 s and 1.5 s), loosened on purpose: this
+        // test proves that a worst case at the fuel ceiling TERMINATES with `budgetExceeded` and uses the fuel up, which a
+        // hang or a runaway would break by orders of magnitude, not by a factor of ten. How fast a unit of fuel runs is a
+        // speed promise, and it is asserted separately by the calibration tests (a budget). A tight absolute time here only
+        // measured how loaded the machine was: it failed at load average 600 and passed when the machine was quiet.
         // A debug build runs byte loops about fifty times slower than a release build, so it is held to a tenth of the
         // fuel (measured once at the whole ceiling: 27 s); a release build is held to the whole ceiling and a second.
         var limits = ExtractionLimits.standard
         #if DEBUG
         limits.fuel /= 10
-        let bound = 6.0
+        let bound = 60.0
         #else
-        let bound = 1.5
+        let bound = 15.0
         #endif
         let extractor = try C.extractor(program, schema: .record(["v": .optional(.string)]), limits: limits)
         let document = "[" + (0..<100).map { "{\"id\":\"i\($0)\",\"s\":\"\(text)\"}" }.joined(separator: ",") + "]"
