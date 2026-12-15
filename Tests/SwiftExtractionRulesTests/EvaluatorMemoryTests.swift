@@ -64,7 +64,7 @@ struct EvaluatorMemoryTests {
         }
         #expect(candidates.count == 2)
         print("EVALUATOR 8MiB read + evaluate best-of-3 seconds: \(best), fuel \(outcome?.fuelUsed ?? -1) of \(ExtractionLimits.standard.fuel)")
-        // Budget: moves to the resource probe (see the 1.0 checklist)
+        // Time budget: stays in the suite until the resource-budget tooling (the SwiftResourceBudget plan) covers time; the probe measures memory only.
         #if DEBUG
         #expect(best < 12.0, "debug build bound")
         #else

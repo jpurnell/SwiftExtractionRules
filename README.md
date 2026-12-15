@@ -60,7 +60,11 @@ growth with the input already held. A second reading (the Darwin physical-footpr
 build `run_delta` under 40 MB and `delta` under 50 MB; in a debug build the figure is recorded and only a sanity bound is
 asserted. On iOS and visionOS, which cannot spawn processes, the test is reported as skipped. Run `swift test -c release` for the
 budget itself. The test finds the executable beside the test bundle in the build products directory and fails (never skips) if
-it is not there.
+it is not there. The test spawns through `swift-process-kernel` (bounded wait, both pipes drained), a **test-only** dependency of
+`ExtractionProbeTests`: no target of the library links it, but SwiftPM resolves a manifest's test-only dependencies for consumers
+too, so a consumer of this package fetches that repository (and nothing else new) during resolution. That is the cost of not
+hand-writing a process runner. SwiftPM also lists `extraction-probe` as an executable product of the package, because it makes one
+for every executable target; the library product is unchanged.
 
 ## License
 

@@ -18,6 +18,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   baseline is `VmHWM`, not `ru_maxrss`, because `ru_maxrss` is inherited across `exec` (a probe launched by a large test runner
   would start with the runner's peak); the line reports `inherited` and `contaminated` so that case is never silent.
 
+### Dependencies
+- `swift-process-kernel` (from 1.1.0), a **test-only** dependency of `ExtractionProbeTests`, used to spawn the probe. No library or
+  executable target depends on it, but SwiftPM resolves test-only dependencies for consumers, so consumers resolve it too. SwiftPM
+  also exposes the `extraction-probe` executable target as an implicit executable product; the library product is unchanged.
+
 ### Changed
 - The in-suite absolute footprint assertions (`EvaluatorMemoryTests.memory`, `PerformanceTests.memory`) moved to the probe test;
   the in-suite tests still run the workload and print their figure. The reference document generator is shared (internal

@@ -32,7 +32,7 @@ struct PerformanceTests {
             best = min(best, Double(elapsed.components.seconds) + Double(elapsed.components.attoseconds) / 1e18)
         }
         print("PERF 8MiB parse best-of-3 seconds: \(best)")
-        // Budget: moves to the resource probe (see the 1.0 checklist)
+        // Time budget: stays in the suite until the resource-budget tooling (the SwiftResourceBudget plan) covers time; the probe measures memory only.
         #if DEBUG
         #expect(best < 8.0, "debug build bound; release target is 1.5 s")
         #else

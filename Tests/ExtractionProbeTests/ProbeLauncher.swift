@@ -1,4 +1,7 @@
 import Foundation
+#if os(macOS) || os(Linux)
+import ProcessKernel
+#endif
 
 #if os(macOS) || os(Linux)
 
@@ -96,14 +99,19 @@ enum ProbeLauncher {
         throw ProbeError.executableNotFound(searched: directories.map { $0.appendingPathComponent(executableName).path })
     }
 
-    /// Runs `executable` with `arguments` as a child through ``ProcessRunner`` (bounded, drained) and returns the one result line.
+    /// Runs `executable` with `arguments` as a child through `ProcessKernel` (both pipes drained concurrently, a deadline that
+    /// terminates the process group) and returns the one result line. The kernel reports a timeout as exit code 124.
     static func run(_ arguments: [String], executable: URL? = nil) throws -> ProbeResult {
         let url = try executable ?? locate()
-        let finished = try ProcessRunner.run(url, arguments: arguments, timeout: 120)
-        let output = finished.output.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !finished.timedOut else { throw ProbeError.timedOut(output: output) }
-        let status = finished.status
-        guard status == 0 else { throw ProbeError.exitedNonZero(status: status, output: output) }
+        let finished: ProcessRunner.Output
+        do {
+            finished = try ProcessRunner.run(url.path, arguments: arguments, mergeStderr: true, timeout: 120)
+        } catch {
+            throw ProbeError.launchFailed(String(describing: error))
+        }
+        let output = finished.stdout.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard finished.exitCode != 124 else { throw ProbeError.timedOut(output: output) }
+        guard finished.exitCode == 0 else { throw ProbeError.exitedNonZero(status: finished.exitCode, output: output) }
         let lines = output.split(whereSeparator: \.isNewline).filter { $0.hasPrefix("probe=") }
         guard lines.count == 1, let line = lines.first else { throw ProbeError.noResultLine(output: output) }
         return try ProbeResult(line: String(line))
