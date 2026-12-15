@@ -71,29 +71,40 @@ public struct DOMRead: Sendable, Equatable {
     }
 }
 
-/// When a loaded page is ready to be read: the **readiness condition** of a ``PageRecipe``.
+/// One way a loaded page can be **ready** to be read: an element of a ``PageRecipe``'s ``PageRecipe/ready`` list.
 ///
-/// A page that fills itself in after it has loaded (late hydration) is read too early by a collector that always answers.
-/// A recipe may therefore say what must be on the page first, and a reader that polls (runs ``PageCollector/script`` again
-/// until it returns something) then waits for it. The condition is data, checked by ``RecipeValidator``.
+/// A page that fills itself in after it has loaded (late hydration) is read too early by a collector that always answers,
+/// and a page such as a login page never carries the data at all. A recipe therefore lists the ways a page may be ready,
+/// **any one of which suffices**, and a reader that polls (runs ``PageCollector/script`` again until it returns something)
+/// waits for one. Every condition is data, checked by ``RecipeValidator``, and has **exactly one** of ``selector`` and
+/// ``pathPrefix``:
 ///
-/// - The collector returns JavaScript `null`, not a snapshot, unless at least one element matched by ``selector`` exists
-///   (at most the first 256 matches are examined) and, if ``contains`` is present, the text content of at least one of
-///   those elements includes it.
-/// - The test is a plain, case-sensitive substring test: no regular expression, no wildcard, no normalisation.
-/// - ``contains`` is a template. Each `{name}` is replaced, by plain string replacement and in one pass, with the value of
-///   the parameter `name` that the consumer gave to ``PageCollector/arguments(for:parameters:)``. A placeholder with no
-///   value, and any parameter value over 256 characters, mean the page is not ready.
+/// - A **selector condition** holds when at least one element matched by ``selector`` exists (at most the first 256 matches
+///   are examined) and, if ``contains`` is present, the text content of at least one of those elements includes it. The
+///   test is a plain, case-sensitive substring test: no regular expression, no wildcard, no normalisation. ``contains`` is
+///   a template: each `{name}` is replaced, by plain string replacement and in one pass, with the value of the parameter
+///   `name` that the consumer gave to ``PageCollector/arguments(for:parameters:)``. A placeholder with no value, and any
+///   parameter value over 256 characters, mean the condition does not hold.
+/// - A **path condition** holds when the page's `location.pathname` **begins with** ``pathPrefix``: a plain,
+///   case-sensitive prefix test (so `/accounts/login` matches `/accounts/loginx` too), with no regular expression and no
+///   placeholders. It reads no DOM at all. ``contains`` is not allowed with it.
 public struct ReadyCondition: Sendable, Equatable {
-    /// The CSS selector of the elements to look for. It obeys the same rules as every other selector in a recipe.
-    public var selector: String
+    /// The CSS selector of the elements to look for, for a selector condition; `nil` for a path condition. It obeys the
+    /// same rules as every other selector in a recipe.
+    public var selector: String?
     /// The text one of the elements must contain, as a template of 1 to 128 printable ASCII characters with at most 4
-    /// `{name}` placeholders; `nil` means that the existence of a matching element is enough.
+    /// `{name}` placeholders; `nil` means that the existence of a matching element is enough. Only with ``selector``.
     public var contains: String?
+    /// The prefix of the page's path (`location.pathname`), for a path condition; `nil` for a selector condition. 1 to
+    /// 128 characters, starting with `/`, of ASCII letters, digits and `_ - . ~ /` only. The test is a plain,
+    /// case-sensitive prefix test.
+    public var pathPrefix: String?
 
-    /// Creates a condition. Nothing is checked here: see ``RecipeValidator``.
-    public init(selector: String, contains: String? = nil) {
+    /// Creates a condition. Nothing is checked here: see ``RecipeValidator``. Give exactly one of `selector` and
+    /// `pathPrefix`, and `contains` only with `selector`.
+    public init(selector: String? = nil, pathPrefix: String? = nil, contains: String? = nil) {
         self.selector = selector
+        self.pathPrefix = pathPrefix
         self.contains = contains
     }
 }
@@ -123,11 +134,16 @@ public struct PageRecipe: Sendable, Equatable {
     public var scriptTexts: [String]
     /// The named reads, whose values fill the snapshot's `dom` object.
     public var reads: [DOMRead]
-    /// What must be on the page before the collector answers, or `nil` to always answer. See ``ReadyCondition``.
-    public var ready: ReadyCondition?
+    /// When the page is ready to be read, or `nil` to always answer: a list of 1 to 8 conditions, **any one of which**
+    /// makes the page ready, evaluated in list order and stopping at the first that holds. While none holds the collector
+    /// returns `null`. See ``ReadyCondition``.
+    ///
+    /// Before Phase 3c this was a single condition; the single-object form is refused by decoding with
+    /// ``ExtractionRejection/obsoleteReadyForm``.
+    public var ready: [ReadyCondition]?
 
     /// Creates a recipe. Nothing is checked here: see ``RecipeValidator``.
-    public init(jsonBlocks: [String] = [], scriptTexts: [String] = [], reads: [DOMRead] = [], ready: ReadyCondition? = nil) {
+    public init(jsonBlocks: [String] = [], scriptTexts: [String] = [], reads: [DOMRead] = [], ready: [ReadyCondition]? = nil) {
         self.jsonBlocks = jsonBlocks
         self.scriptTexts = scriptTexts
         self.reads = reads

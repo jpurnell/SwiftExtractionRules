@@ -54,6 +54,10 @@ public enum RecipeValidator {
     public static let maximumReadyContainsLength = 128
     /// The most placeholders in a readiness `contains` template.
     public static let maximumReadyPlaceholders = 4
+    /// The most conditions in a recipe's `ready` list.
+    public static let maximumReadyConditions = 8
+    /// The longest `pathPrefix` of a readiness condition, in characters.
+    public static let maximumPathPrefixLength = 128
 
     // MARK: Page recipes
 
@@ -61,7 +65,8 @@ public enum RecipeValidator {
     ///
     /// The order is: the three list lengths, then `jsonBlocks`, `scriptTexts` and each read in order (its name, its
     /// selector, its exclusions, and that only text reads have exclusions), then that names are unique, then the readiness
-    /// condition (its selector, then its `contains` template).
+    /// list (not empty, at most ``maximumReadyConditions``, then each condition in order: exactly one of selector and
+    /// path prefix, then the path prefix or the selector and its `contains` template).
     ///
     /// - Throws: ``ExtractionRejection/tooManyEntries(_:)``, ``ExtractionRejection/disallowedSelector(_:)``,
     ///   ``ExtractionRejection/disallowedName(_:)``, ``ExtractionRejection/duplicateName(_:)`` or
@@ -92,16 +97,40 @@ public enum RecipeValidator {
         if let ready = recipe.ready { try validate(ready) }
     }
 
-    /// The readiness condition: its selector as any selector, and its `contains` template.
-    private static func validate(_ ready: ReadyCondition) throws(ExtractionRejection) {
-        guard SelectorCheck.isAcceptable(ready.selector) else { throw .disallowedSelector("ready.selector") }
+    /// The readiness list: one to ``maximumReadyConditions`` conditions, each checked in order.
+    private static func validate(_ ready: [ReadyCondition]) throws(ExtractionRejection) {
+        guard !ready.isEmpty else { throw .disallowedReady("ready") }
+        guard ready.count <= maximumReadyConditions else { throw .tooManyEntries("ready") }
+        for (index, condition) in ready.enumerated() { try validate(condition, at: "ready[\(index)]") }
+    }
+
+    /// One condition: exactly one of a selector and a path prefix, `contains` only with a selector.
+    private static func validate(_ ready: ReadyCondition, at location: String) throws(ExtractionRejection) {
+        guard (ready.selector == nil) != (ready.pathPrefix == nil) else { throw .disallowedReady(location) }
+        if let prefix = ready.pathPrefix {
+            guard ready.contains == nil else { throw .disallowedReady(location + ".contains") }
+            guard isPathPrefix(prefix) else { throw .disallowedReady(location + ".pathPrefix") }
+            return
+        }
+        guard let selector = ready.selector, SelectorCheck.isAcceptable(selector) else { throw .disallowedSelector(location + ".selector") }
         guard let template = ready.contains else { return }
         guard !template.isEmpty, template.utf8.count <= maximumReadyContainsLength,
               let pieces = Template.parse(template, literal: { $0 >= 0x20 && $0 <= 0x7E })
-        else { throw .disallowedReady("ready.contains") }
+        else { throw .disallowedReady(location + ".contains") }
         var placeholders = 0
         for case .placeholder in pieces { placeholders += 1 }
-        guard placeholders <= maximumReadyPlaceholders else { throw .disallowedReady("ready.contains") }
+        guard placeholders <= maximumReadyPlaceholders else { throw .disallowedReady(location + ".contains") }
+    }
+
+    /// A path prefix: 1 to ``maximumPathPrefixLength`` characters, starting with `/`, of ASCII letters, digits and
+    /// `_ - . ~ /` only.
+    private static func isPathPrefix(_ text: String) -> Bool {
+        let bytes = Array(text.utf8)
+        guard !bytes.isEmpty, bytes.count <= maximumPathPrefixLength, bytes[0] == 0x2F else { return false }
+        return bytes.allSatisfy { byte in
+            (byte >= 0x30 && byte <= 0x39) || (byte >= 0x41 && byte <= 0x5A) || (byte >= 0x61 && byte <= 0x7A)
+                || byte == 0x5F || byte == 0x2D || byte == 0x2E || byte == 0x7E || byte == 0x2F
+        }
     }
 
     // MARK: Fetch recipes

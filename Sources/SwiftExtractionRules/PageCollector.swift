@@ -39,18 +39,22 @@ import Foundation
 ///
 /// A web view reader typically runs the script again, on the page that is already loaded, until it returns something
 /// other than `null` or a time limit passes. That is how a page that fills itself in late (late hydration) is read: the
-/// recipe's ``PageRecipe/ready`` condition makes the script return JavaScript **`null`**, not a snapshot, until the page
-/// is ready. A recipe without a condition always returns a snapshot, as it always did.
+/// recipe's ``PageRecipe/ready`` list makes the script return JavaScript **`null`**, not a snapshot, until the page
+/// is ready. A recipe without ``PageRecipe/ready`` always returns a snapshot, as it always did.
 ///
-/// The condition is tested **first**, before any selector of the recipe is run and before any cap or clone work, so a
-/// page that is not ready costs one selector query and at most 256 substring tests. It is ready when at least one element
-/// matched by ``ReadyCondition/selector`` exists (the first 256 matches are examined) and, if ``ReadyCondition/contains``
-/// is present, the text content of at least one of them includes it: a plain, case-sensitive substring test with no
-/// regular expression. `{name}` placeholders in `contains` are replaced, by plain string replacement in one pass, from the
-/// `parameters` argument (see ``arguments(for:parameters:)``); a placeholder with no value means **not ready**, and so does
-/// any parameter value over 256 characters (UTF-16 code units) or a `contains` template over 128. A condition that is not
-/// of the shape the validator accepts, from an argument that skipped it, is also not ready: the script fails closed and
-/// never throws.
+/// The conditions are tested **first**, before any selector of the recipe is run and before any cap or clone work, so a
+/// page that is not ready costs one selector query per selector condition (none for a path condition) and at most 256
+/// substring tests each. They are evaluated **in list order, stopping at the first that holds**: the page is ready if any
+/// holds, and `null` is returned only if none does. A selector condition holds when at least one element matched by
+/// ``ReadyCondition/selector`` exists (the first 256 matches are examined) and, if ``ReadyCondition/contains`` is present,
+/// the text content of at least one of them includes it: a plain, case-sensitive substring test with no regular
+/// expression. A path condition holds when `location.pathname` begins with ``ReadyCondition/pathPrefix`` (a plain,
+/// case-sensitive prefix test) and reads no DOM. `{name}` placeholders in `contains` are replaced, by plain string
+/// replacement in one pass, from the `parameters` argument (see ``arguments(for:parameters:)``); a placeholder with no
+/// value means that condition does **not hold**, and so does any parameter value over 256 characters (UTF-16 code units,
+/// for every selector condition) or a `contains` template over 128. A condition that is not of the shape the validator
+/// accepts, from an argument that skipped it, does not hold either, and `ready` that is not a list is not ready: the script
+/// fails closed and never throws, and a later condition may still hold. Only the first 8 conditions are examined.
 ///
 /// ```text
 /// // Poll: null means "not yet", a string is the snapshot.
@@ -153,6 +157,9 @@ public enum PageCollector {
     const RESERVE = 1024;
     const MAX_CONTAINS = 128;
     const MAX_PARAMETER = 256;
+    const MAX_CONDITIONS = 8;
+    const MAX_PATH_PREFIX = 128;
+    const PATH_PREFIX = /^\/[A-Za-z0-9_.~\/-]*$/;
     const ATTRIBUTES = ["src", "href", "content", "value"];
     const PROPERTIES = ["videoWidth", "videoHeight"];
     const NAME = /^[A-Za-z][A-Za-z0-9_]{0,31}$/;
@@ -256,15 +263,8 @@ public enum PageCollector {
       return { values: values, tooLong: tooLong };
     }
 
-    function isReady(condition) {
-      if (condition === undefined) {
-        return true;
-      }
-      if (typeof condition !== "object" || condition === null || Array.isArray(condition) || typeof condition.selector !== "string") {
-        return false;
-      }
-      const supplied = parameterValues();
-      if (supplied.tooLong) {
+    function selectorHolds(condition, supplied) {
+      if (supplied.tooLong || typeof condition.selector !== "string" || condition.pathPrefix !== undefined) {
         return false;
       }
       let needle = null;
@@ -293,6 +293,53 @@ public enum PageCollector {
       for (let i = 0; i < count; i++) {
         const text = found[i].textContent;
         if (typeof text === "string" && text.includes(needle)) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function pathHolds(condition) {
+      const prefix = condition.pathPrefix;
+      if (typeof prefix !== "string" || prefix.length === 0 || prefix.length > MAX_PATH_PREFIX || !PATH_PREFIX.test(prefix)) {
+        return false;
+      }
+      if (condition.selector !== undefined || condition.contains !== undefined) {
+        return false;
+      }
+      return String(location.pathname).startsWith(prefix);
+    }
+
+    function conditionHolds(condition, supplied) {
+      try {
+        if (typeof condition !== "object" || condition === null || Array.isArray(condition)) {
+          return false;
+        }
+        if (condition.pathPrefix !== undefined) {
+          return pathHolds(condition);
+        }
+        return selectorHolds(condition, supplied());
+      } catch (error) {
+        return false;
+      }
+    }
+
+    function isReady(conditions) {
+      if (conditions === undefined) {
+        return true;
+      }
+      if (!Array.isArray(conditions)) {
+        return false;
+      }
+      let cached = null;
+      const supplied = function () {
+        if (cached === null) {
+          cached = parameterValues();
+        }
+        return cached;
+      };
+      for (const condition of conditions.slice(0, MAX_CONDITIONS)) {
+        if (conditionHolds(condition, supplied)) {
           return true;
         }
       }

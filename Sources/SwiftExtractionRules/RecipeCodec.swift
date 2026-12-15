@@ -45,8 +45,8 @@ enum RecipeCodec {
         let fields = try members(of: value, named: ["jsonBlocks", "scriptTexts", "reads"], optional: ["ready"])
         var reads: [DOMRead] = []
         for item in try array(fields["reads"]) { reads.append(try read(from: item)) }
-        var ready: ReadyCondition?
-        if let item = fields["ready"] { ready = try self.ready(from: item) }
+        var ready: [ReadyCondition]?
+        if let item = fields["ready"] { ready = try readyList(from: item) }
         return PageRecipe(
             jsonBlocks: try strings(fields["jsonBlocks"]),
             scriptTexts: try strings(fields["scriptTexts"]),
@@ -55,11 +55,32 @@ enum RecipeCodec {
         )
     }
 
+    /// The `ready` member: a list of conditions. The single object that this member was before it became a list is
+    /// refused with its own rejection, never read as a list of one.
+    static func readyList(from value: JSONValue) throws(ExtractionRejection) -> [ReadyCondition] {
+        switch value {
+        case .array(let items):
+            var list: [ReadyCondition] = []
+            for item in items { list.append(try ready(from: item)) }
+            return list
+        case .object:
+            throw .obsoleteReadyForm
+        default:
+            throw .malformedRecipe
+        }
+    }
+
+    /// One condition: exactly one of `selector` and `pathPrefix`, and `contains` only with `selector`.
     static func ready(from value: JSONValue) throws(ExtractionRejection) -> ReadyCondition {
-        let fields = try members(of: value, named: ["selector"], optional: ["contains"])
+        let fields = try members(of: value, named: [], optional: ["selector", "pathPrefix", "contains"])
+        var selector: String?
+        var pathPrefix: String?
         var contains: String?
+        if let item = fields["selector"] { selector = try string(item) }
+        if let item = fields["pathPrefix"] { pathPrefix = try string(item) }
         if let item = fields["contains"] { contains = try string(item) }
-        return ReadyCondition(selector: try string(fields["selector"]), contains: contains)
+        guard (selector == nil) != (pathPrefix == nil), contains == nil || selector != nil else { throw .malformedRecipe }
+        return ReadyCondition(selector: selector, pathPrefix: pathPrefix, contains: contains)
     }
 
     static func read(from value: JSONValue) throws(ExtractionRejection) -> DOMRead {
@@ -127,7 +148,7 @@ enum RecipeCodec {
             .init(name: "reads", value: .array(recipe.reads.map { json($0) })),
         ]
         // "ready" sorts after "reads" and before "scriptTexts" in UTF-8 byte order.
-        if let ready = recipe.ready { members.append(.init(name: "ready", value: json(ready))) }
+        if let ready = recipe.ready { members.append(.init(name: "ready", value: .array(ready.map { json($0) }))) }
         members.append(.init(name: "scriptTexts", value: .array(recipe.scriptTexts.map { .string($0) })))
         return .object(members)
     }
@@ -135,7 +156,8 @@ enum RecipeCodec {
     static func json(_ ready: ReadyCondition) -> JSONValue {
         var members: [JSONValue.Member] = []
         if let contains = ready.contains { members.append(.init(name: "contains", value: .string(contains))) }
-        members.append(.init(name: "selector", value: .string(ready.selector)))
+        if let pathPrefix = ready.pathPrefix { members.append(.init(name: "pathPrefix", value: .string(pathPrefix))) }
+        if let selector = ready.selector { members.append(.init(name: "selector", value: .string(selector))) }
         return .object(members)
     }
 

@@ -18,11 +18,11 @@ final class PageHarness: NSObject, WKNavigationDelegate {
         webView.navigationDelegate = self
     }
 
-    /// Loads `html` as if it were served from `https://example.test/p/abc/` and waits until it has finished loading.
-    func load(_ html: String) async throws {
+    /// Loads `html` as if it were served from `https://example.test` plus `path` (by default `/p/abc/`) and waits until it has finished loading.
+    func load(_ html: String, path: String = "/p/abc/") async throws {
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
             self.continuation = continuation
-            webView.loadHTMLString(html, baseURL: URL(string: "https://example.test/p/abc/"))
+            webView.loadHTMLString(html, baseURL: URL(string: "https://example.test" + path))
         }
     }
 

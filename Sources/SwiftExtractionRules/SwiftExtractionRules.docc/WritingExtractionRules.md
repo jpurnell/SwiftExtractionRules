@@ -1109,38 +1109,68 @@ needs it.
 
 #### Readiness: waiting for a page that fills itself in
 
-A page may carry its data only after it has loaded (late hydration). A web view reader therefore usually runs the collector
+A page may carry its data only after it has loaded (late hydration), and some pages never carry the data at all but are
+still the answer (a login page, an embed that offers only a video). A web view reader therefore usually runs the collector
 again, on the page that is already loaded, until it returns something other than `null` or a time limit passes. The
-recipe's optional `ready` member says when the page is worth reading:
+recipe's optional `ready` member says when the page is worth reading. It is a **list of conditions, any one of which
+suffices**:
 
 ```json
 {
   "jsonBlocks": ["script#post"],
   "scriptTexts": [],
   "reads": [],
-  "ready": {"selector": "script#post", "contains": "\"id\":\"{code}\""}
+  "ready": [
+    {"pathPrefix": "/accounts/login"},
+    {"selector": "script#post", "contains": "\"id\":\"{code}\""},
+    {"selector": "video"}
+  ]
 }
 ```
 
-**The polling contract: `null` means not ready.** The collector returns JavaScript `null`, and not a snapshot, unless at
-least one element matched by `selector` exists (at most the first 256 matches are examined) and, if `contains` is present,
-the text content of at least one of them includes it. Otherwise it returns exactly the snapshot it would return for the
-recipe without `ready`. The test is a plain, case-sensitive substring test: no regular expression, no wildcard, no
-trimming. A recipe without `ready` always returns a snapshot, as it always did.
+This page is ready if its path begins with `/accounts/login`, **or** the JSON block holds the code, **or** a `video` exists.
+
+**The polling contract: `null` means not ready.** The collector evaluates the conditions in list order and stops at the
+first that holds, which makes the page ready; it then returns exactly the snapshot it would return for the recipe without
+`ready`. If none holds it returns JavaScript `null`, and not a snapshot. Order never changes the outcome, only how much work
+is done before it is known. A recipe without `ready` always returns a snapshot, as it always did. A condition that cannot be
+evaluated (a selector the engine refuses, a placeholder with no value, a field of the wrong type from an argument that
+skipped the validator) **does not hold**; it never throws, and a later condition may still hold.
+
+A condition is one of two kinds, and **exactly one of `selector` and `pathPrefix`** is present:
+
+- **A selector condition** holds when at least one element matched by `selector` exists (at most the first 256 matches are
+  examined) and, if `contains` is present, the text content of at least one of them includes it. The test is a plain,
+  case-sensitive substring test: no regular expression, no wildcard, no trimming. `contains` is allowed **only** with
+  `selector`.
+- **A path condition** holds when the page's `location.pathname` **begins with** `pathPrefix`. It is a plain,
+  case-sensitive **prefix** test, so `/accounts/login` also matches `/accounts/login/`, `/accounts/login/next/` and
+  `/accounts/loginx`, and does not match `/account`, `/Accounts/login/` or `/x/accounts/login`. It has no regular expression
+  and no placeholders, and it reads **no DOM at all**: no selector is queried for it. The prefix is 1 to 128 characters,
+  starts with `/`, and uses only ASCII letters, digits and `_ - . ~ /`; a control character, a brace, a space, a query or
+  fragment character and anything non-ASCII are refused.
 
 `contains` is a **template**: each `{name}` is replaced, by plain string replacement in one pass (a replaced value is not
 expanded again), with the value of the parameter `name` that the consumer passed to
-``PageCollector/arguments(for:parameters:)``. A placeholder that has no value means **not ready**, and so does any parameter
-value over 256 characters: the collector never throws code over it, it returns `null`. The parameters reach the script as
-one JSON string that it parses, never as text of the script.
+``PageCollector/arguments(for:parameters:)``. A placeholder that has no value means that condition does not hold, and so
+does any parameter value over 256 characters (which stops every selector condition, since each may read parameters; a path
+condition reads none and is unaffected). The parameters reach the script as one JSON string that it parses, never as text
+of the script.
 
-The grammar, all of it checked by ``RecipeValidator/validate(_:)`` and by strict decoding: `ready` is optional (a recipe
-written without it decodes, and encodes as it always did; every other member stays required, and an unknown member is
-refused); `selector` follows the selector rules; `contains` is optional, 1 to 128 characters of printable ASCII with at most
-4 `{name}` placeholders whose names are a letter followed by up to 31 letters, digits or underscores, and no other brace.
-The condition is tested before anything else the recipe asks for, so a page that is not ready costs one selector query and at
-most 256 substring tests, whatever else the recipe reads. A condition that has the wrong shape, from an argument that
-skipped the validator, is also not ready.
+The grammar, all of it checked by ``RecipeValidator/validate(_:)`` and, for the shape, by strict decoding: `ready` is
+optional (a recipe written without it decodes, and encodes as it always did; every other member stays required, and an
+unknown member is refused); when present it is a list of **1 to 8** conditions (an empty list is refused: leave `ready` out
+to be always ready); each condition has exactly one of `selector` and `pathPrefix`; `selector` follows the selector rules;
+`contains` is optional and only with `selector`, 1 to 128 characters of printable ASCII with at most 4 `{name}`
+placeholders whose names are a letter followed by up to 31 letters, digits or underscores, and no other brace. The
+canonical encoding writes `ready` as an array in the given order.
+
+**The old form is refused.** Before Phase 3c `ready` was one object. That form is refused by strict decoding with
+``ExtractionRejection/obsoleteReadyForm`` (it is not quietly read as a list of one): write `"ready": [ { ... } ]`.
+
+The conditions are tested before anything else the recipe asks for, so a page that is not ready costs one selector query per
+selector condition (none for a path condition) and at most 256 substring tests each, whatever else the recipe reads, and
+makes no clone and builds no snapshot.
 
 ### The fetch recipe
 

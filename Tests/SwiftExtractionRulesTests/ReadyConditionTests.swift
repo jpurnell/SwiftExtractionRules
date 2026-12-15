@@ -20,7 +20,13 @@ private func decodePage(_ text: String) -> Result<PageRecipe, ExtractionRejectio
     }
 }
 
-private func withReady(_ ready: String) -> String {
+/// A recipe whose `ready` is a list holding the one condition `condition`.
+private func withReady(_ condition: String) -> String {
+    withRawReady("[\(condition)]")
+}
+
+/// A recipe whose `ready` member is exactly `ready`, whatever its shape.
+private func withRawReady(_ ready: String) -> String {
     "{\"jsonBlocks\":[],\"scriptTexts\":[],\"reads\":[],\"ready\":\(ready)}"
 }
 
@@ -40,7 +46,7 @@ struct ReadyConditionValidatorTests {
     @Test("the readiness selector obeys the selector rules, naming where it is")
     func selectorRules() {
         for selector in ["", "a:has(b)", "a[href", "a\\b", "a; b", "'); alert(1);//", "a, b", "<script>", String(repeating: "a", count: 129)] {
-            #expect(pageRejection(pageRecipe(ready: readyCondition(selector))) == .disallowedSelector("ready.selector"), "\(selector.prefix(20))")
+            #expect(pageRejection(pageRecipe(ready: readyCondition(selector))) == .disallowedSelector("ready[0].selector"), "\(selector.prefix(20))")
         }
         // Controls: the same rule accepts the boundary and ordinary selectors.
         #expect(pageRejection(pageRecipe(ready: readyCondition(String(repeating: "a", count: 128)))) == nil)
@@ -53,19 +59,19 @@ struct ReadyConditionValidatorTests {
     func containsLength() {
         #expect(containsRejection(String(repeating: "a", count: 128)) == nil)
         #expect(containsRejection("a") == nil)
-        #expect(containsRejection(String(repeating: "a", count: 129)) == .disallowedReady("ready.contains"))
-        #expect(containsRejection("") == .disallowedReady("ready.contains"))
+        #expect(containsRejection(String(repeating: "a", count: 129)) == .disallowedReady("ready[0].contains"))
+        #expect(containsRejection("") == .disallowedReady("ready[0].contains"))
         // The length is of the template as written, placeholders included.
         let padded = "{abc}" + String(repeating: "a", count: 123)
         #expect(containsRejection(padded) == nil)
-        #expect(containsRejection(padded + "a") == .disallowedReady("ready.contains"))
+        #expect(containsRejection(padded + "a") == .disallowedReady("ready[0].contains"))
     }
 
     @Test("contains is printable ASCII: the space and the tilde are accepted, controls, DEL and non-ASCII are refused")
     func containsCharacters() {
         #expect(containsRejection(" ~!\"#$%&'()*+,-./:;<=>?@[\\]^_`|0Zz") == nil)
         for bad in ["a\tb", "a\nb", "a\rb", "a\u{7F}b", "caf\u{E9}", "\u{1F600}", "a\u{0}b", "a\u{85}b", "\u{2028}"] {
-            #expect(containsRejection(bad) == .disallowedReady("ready.contains"), "\(bad.unicodeScalars.map(\.value))")
+            #expect(containsRejection(bad) == .disallowedReady("ready[0].contains"), "\(bad.unicodeScalars.map(\.value))")
         }
     }
 
@@ -74,12 +80,12 @@ struct ReadyConditionValidatorTests {
         #expect(containsRejection("{a}") == nil)
         #expect(containsRejection("x{a}{b}{c}{d}") == nil)
         #expect(containsRejection("{a}{a}{a}{a}") == nil)
-        #expect(containsRejection("{a}{b}{c}{d}{e}") == .disallowedReady("ready.contains"))
-        #expect(containsRejection("{a}{a}{a}{a}{a}") == .disallowedReady("ready.contains"))
+        #expect(containsRejection("{a}{b}{c}{d}{e}") == .disallowedReady("ready[0].contains"))
+        #expect(containsRejection("{a}{a}{a}{a}{a}") == .disallowedReady("ready[0].contains"))
         #expect(containsRejection("{" + String(repeating: "a", count: 32) + "}") == nil)
-        #expect(containsRejection("{" + String(repeating: "a", count: 33) + "}") == .disallowedReady("ready.contains"))
+        #expect(containsRejection("{" + String(repeating: "a", count: 33) + "}") == .disallowedReady("ready[0].contains"))
         for bad in ["{", "}", "{}", "{1a}", "{a b}", "{a-b}", "{{a}}", "{a", "a}", "{a{b}}", "{_a}", "{a.b}"] {
-            #expect(containsRejection(bad) == .disallowedReady("ready.contains"), "\(bad)")
+            #expect(containsRejection(bad) == .disallowedReady("ready[0].contains"), "\(bad)")
         }
     }
 
@@ -129,13 +135,13 @@ struct ReadyConditionDecodingTests {
     @Test("every other member stays required, and an unknown member is still refused")
     func otherMembersStillRequired() {
         let malformed = [
-            #"{"jsonBlocks":[],"scriptTexts":[],"ready":{"selector":"p"}}"#,
-            #"{"jsonBlocks":[],"reads":[],"ready":{"selector":"p"}}"#,
-            #"{"scriptTexts":[],"reads":[],"ready":{"selector":"p"}}"#,
+            #"{"jsonBlocks":[],"scriptTexts":[],"ready":[{"selector":"p"}]}"#,
+            #"{"jsonBlocks":[],"reads":[],"ready":[{"selector":"p"}]}"#,
+            #"{"scriptTexts":[],"reads":[],"ready":[{"selector":"p"}]}"#,
             withReady(#"{"selector":"p","extra":1}"#),
             withReady(#"{"selector":"p","contains":"x","extra":1}"#),
-            #"{"jsonBlocks":[],"scriptTexts":[],"reads":[],"ready":{"selector":"p"},"extra":1}"#,
-            #"{"jsonBlocks":[],"scriptTexts":[],"reads":[],"Ready":{"selector":"p"}}"#,
+            #"{"jsonBlocks":[],"scriptTexts":[],"reads":[],"ready":[{"selector":"p"}],"extra":1}"#,
+            #"{"jsonBlocks":[],"scriptTexts":[],"reads":[],"Ready":[{"selector":"p"}]}"#,
         ]
         for text in malformed {
             #expect(parsePage(text) == .failure(.malformedRecipe), "\(text)")
@@ -146,7 +152,7 @@ struct ReadyConditionDecodingTests {
     @Test("a ready of the wrong shape or type is refused")
     func malformedReady() {
         let malformed = [
-            withReady("null"), withReady("5"), withReady(#""p""#), withReady("[]"), withReady("{}"), withReady(#"[{"selector":"p"}]"#),
+            withRawReady("null"), withRawReady("5"), withRawReady(#""p""#), withReady("{}"), withReady("[]"),
             withReady(#"{"contains":"x"}"#), withReady(#"{"selector":5}"#), withReady(#"{"selector":null}"#), withReady(#"{"selector":["p"]}"#),
             withReady(#"{"selector":"p","contains":5}"#), withReady(#"{"selector":"p","contains":null}"#), withReady(#"{"selector":"p","contains":["x"]}"#),
             withReady(#"{"selector":"p","contains":{}}"#), withReady(#"{"selector":"p""#),
@@ -160,7 +166,7 @@ struct ReadyConditionDecodingTests {
     @Test("a repeated member is refused through the strict route, in the recipe and inside ready")
     func repeatedMember() {
         let repeated = [
-            #"{"jsonBlocks":[],"scriptTexts":[],"reads":[],"ready":{"selector":"p"},"ready":{"selector":"q"}}"#,
+            #"{"jsonBlocks":[],"scriptTexts":[],"reads":[],"ready":[{"selector":"p"}],"ready":[{"selector":"q"}]}"#,
             withReady(#"{"selector":"p","selector":"q"}"#),
             withReady(#"{"selector":"p","contains":"a","contains":"b"}"#),
         ]
@@ -172,18 +178,18 @@ struct ReadyConditionDecodingTests {
     @Test("decoding is syntax only: an over-long contains decodes and the validator then refuses it")
     func decodingIsSyntaxOnly() throws {
         let text = withReady(#"{"selector":"p","contains":""# + String(repeating: "a", count: 129) + #""}"#)
-        #expect(pageRejection(try parsePage(text).get()) == .disallowedReady("ready.contains"))
+        #expect(pageRejection(try parsePage(text).get()) == .disallowedReady("ready[0].contains"))
         let hostile = withReady(#"{"selector":"a:has(b)"}"#)
-        #expect(pageRejection(try parsePage(hostile).get()) == .disallowedSelector("ready.selector"))
+        #expect(pageRejection(try parsePage(hostile).get()) == .disallowedSelector("ready[0].selector"))
     }
 
     @Test("the canonical encoding places ready between reads and scriptTexts, omits contains when absent, and round trips")
     func canonical() throws {
         let plain = pageRecipe(ready: readyCondition("p"))
-        #expect(String(decoding: plain.encoded(), as: UTF8.self) == #"{"jsonBlocks":[],"reads":[],"ready":{"selector":"p"},"scriptTexts":[]}"#)
+        #expect(String(decoding: plain.encoded(), as: UTF8.self) == #"{"jsonBlocks":[],"reads":[],"ready":[{"selector":"p"}],"scriptTexts":[]}"#)
         let full = pageRecipe(blocks: ["script#a"], reads: [domRead("v", "video", .videoWidth)], ready: readyCondition("script#late", contains: "a\"b {x}"))
         #expect(String(decoding: full.encoded(), as: UTF8.self)
-            == #"{"jsonBlocks":["script#a"],"reads":[{"excluding":[],"name":"v","read":"videoWidth","selector":"video"}],"ready":{"contains":"a\"b {x}","selector":"script#late"},"scriptTexts":[]}"#)
+            == #"{"jsonBlocks":["script#a"],"reads":[{"excluding":[],"name":"v","read":"videoWidth","selector":"video"}],"ready":[{"contains":"a\"b {x}","selector":"script#late"}],"scriptTexts":[]}"#)
         for recipe in [plain, full, pageRecipe()] {
             let canonical = recipe.encoded()
             #expect(try PageRecipe(parsing: canonical) == recipe)
@@ -262,10 +268,10 @@ struct PageCollectorParametersTests {
     @Test("a recipe whose readiness condition the validator refuses gets no arguments, with or without parameters")
     func invalidReadyRefused() {
         let bad = pageRecipe(ready: readyCondition("a:has(b)"))
-        #expect(rejected { () throws(ExtractionRejection) in _ = try PageCollector.arguments(for: bad) } == .disallowedSelector("ready.selector"))
-        #expect(rejected { () throws(ExtractionRejection) in _ = try PageCollector.arguments(for: bad, parameters: ["a": "b"]) } == .disallowedSelector("ready.selector"))
+        #expect(rejected { () throws(ExtractionRejection) in _ = try PageCollector.arguments(for: bad) } == .disallowedSelector("ready[0].selector"))
+        #expect(rejected { () throws(ExtractionRejection) in _ = try PageCollector.arguments(for: bad, parameters: ["a": "b"]) } == .disallowedSelector("ready[0].selector"))
         let template = pageRecipe(ready: readyCondition("p", contains: "{a}{b}{c}{d}{e}"))
-        #expect(rejected { () throws(ExtractionRejection) in _ = try PageCollector.arguments(for: template, parameters: [:]) } == .disallowedReady("ready.contains"))
+        #expect(rejected { () throws(ExtractionRejection) in _ = try PageCollector.arguments(for: template, parameters: [:]) } == .disallowedReady("ready[0].contains"))
         let fine = pageRecipe(ready: readyCondition("p", contains: "{a}"))
         #expect(rejected { () throws(ExtractionRejection) in _ = try PageCollector.arguments(for: fine, parameters: ["a": "b"]) } == nil)
     }

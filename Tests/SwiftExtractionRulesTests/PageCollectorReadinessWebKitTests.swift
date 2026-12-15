@@ -174,7 +174,7 @@ struct PageCollectorReadinessWebKitTests {
         #expect(try await harness.collectOnce(recipe(ready: readyCondition("#who", contains: "Posted{e} by")), parameters: ["e": "x"]) == nil)
         // Not-ready on a name Object would answer for.
         for name in ["toString", "constructor", "__proto__", "hasOwnProperty"] {
-            #expect(try await harness.collectRaw(recipe: "{\"ready\":{\"selector\":\"#who\",\"contains\":\"{\(name)}\"}}") == nil, "\(name)")
+            #expect(try await harness.collectRaw(recipe: "{\"ready\":[{\"selector\":\"#who\",\"contains\":\"{\(name)}\"}]}") == nil, "\(name)")
         }
     }
 
@@ -236,17 +236,17 @@ struct PageCollectorReadinessWebKitTests {
         let harness = try await loaded(textPage)
         let hostile = ["'); alert(1);//", "a)", "(", "\"; window.__hit = 2; \"", "}); window.__hit = 3; ({", "a\\", "<script>", "]]]]", ":::", "\\0", "a:has(b)", ""]
         for selector in hostile {
-            #expect(pageRejection(pageRecipe(ready: readyCondition(selector))) == .disallowedSelector("ready.selector"), "\(selector)")
-            let raw = try JSONSerialization.data(withJSONObject: ["ready": ["selector": selector]])
+            #expect(pageRejection(pageRecipe(ready: readyCondition(selector))) == .disallowedSelector("ready[0].selector"), "\(selector)")
+            let raw = try JSONSerialization.data(withJSONObject: ["ready": [["selector": selector]]])
             #expect(try await harness.collectRaw(recipe: String(decoding: raw, as: UTF8.self)) == nil, "\(selector)")
         }
         let huge = String(repeating: "a", count: 1_048_576)
-        let rawHuge = try JSONSerialization.data(withJSONObject: ["ready": ["selector": huge]])
+        let rawHuge = try JSONSerialization.data(withJSONObject: ["ready": [["selector": huge]]])
         #expect(try await harness.collectRaw(recipe: String(decoding: rawHuge, as: UTF8.self)) == nil)
         #expect(try await harness.evaluate("return window.__hit") as? Int == 0)
         #expect(try await harness.evaluate("return window.__alerted === undefined") as? Bool == true)
         // Control: a good selector in the same shape is ready.
-        let good = try JSONSerialization.data(withJSONObject: ["ready": ["selector": "#who"]])
+        let good = try JSONSerialization.data(withJSONObject: ["ready": [["selector": "#who"]]])
         #expect(try await harness.collectRaw(recipe: String(decoding: good, as: UTF8.self))?.hasPrefix(snapshotPrefix) == true)
     }
 
@@ -255,27 +255,27 @@ struct PageCollectorReadinessWebKitTests {
         let harness = try await loaded(textPage)
         let garbage = [
             ##"{"ready":null}"##, ##"{"ready":5}"##, ##"{"ready":"#who"}"##, ##"{"ready":[]}"##, ##"{"ready":{}}"##, ##"{"ready":true}"##,
-            #"{"ready":{"selector":5}}"#, #"{"ready":{"selector":null}}"#, #"{"ready":{"contains":"x"}}"#,
-            ##"{"ready":{"selector":"#who","contains":5}}"##, ##"{"ready":{"selector":"#who","contains":null}}"##,
-            ##"{"ready":{"selector":"#who","contains":["Posted"]}}"##, ##"{"ready":{"selector":["#who"]}}"##,
+            #"{"ready":[{"selector":5}]}"#, #"{"ready":[{"selector":null}]}"#, #"{"ready":[{"contains":"x"}]}"#,
+            ##"{"ready":[{"selector":"#who","contains":5}]}"##, ##"{"ready":[{"selector":"#who","contains":null}]}"##,
+            ##"{"ready":[{"selector":"#who","contains":["Posted"]}]}"##, ##"{"ready":[{"selector":["#who"]}]}"##,
             // 129 characters is over what the validator allows, so the script does not use it either.
-            "{\"ready\":{\"selector\":\"#long\",\"contains\":\"" + String(repeating: "a", count: 129) + "\"}}",
+            "{\"ready\":[{\"selector\":\"#long\",\"contains\":\"" + String(repeating: "a", count: 129) + "\"}]}",
         ]
         for text in garbage {
             #expect(try await harness.collectRaw(recipe: text) == nil, "\(text.prefix(60))")
         }
         // Controls: 128 characters is used, and the shapes without ready are the ordinary snapshot.
-        #expect(try await harness.collectRaw(recipe: "{\"ready\":{\"selector\":\"#long\",\"contains\":\"" + String(repeating: "a", count: 128) + "\"}}")?.hasPrefix(snapshotPrefix) == true)
+        #expect(try await harness.collectRaw(recipe: "{\"ready\":[{\"selector\":\"#long\",\"contains\":\"" + String(repeating: "a", count: 128) + "\"}]}")?.hasPrefix(snapshotPrefix) == true)
         #expect(try await harness.collectRaw(recipe: #"{"jsonBlocks":["script#data"]}"#)?.hasPrefix(snapshotPrefix) == true)
         // A parameters argument that is not a JSON object is no parameters, and a non-string value is not a value.
-        let template = "{\"ready\":{\"selector\":\"#who\",\"contains\":\"{v}\"}}"
+        let template = "{\"ready\":[{\"selector\":\"#who\",\"contains\":\"{v}\"}]}"
         for parameters in ["", "null", "[]", "5", "\"s\"", "{", #"{"v":5}"#, #"{"v":null}"#, #"{"v":["Posted"]}"#, #"{"v":{}}"#] {
             #expect(try await harness.collectRaw(recipe: template, parameters: parameters) == nil, "\(parameters)")
         }
         #expect(try await harness.collectRaw(recipe: template, parameters: #"{"v":"Posted"}"#)?.hasPrefix(snapshotPrefix) == true)
         // The script run without any parameters argument at all (the old call) treats them as none.
         #expect(try await harness.collectRaw(recipe: template) == nil)
-        #expect(try await harness.collectRaw(recipe: ##"{"ready":{"selector":"#who","contains":"Posted"}}"##)?.hasPrefix(snapshotPrefix) == true)
+        #expect(try await harness.collectRaw(recipe: ##"{"ready":[{"selector":"#who","contains":"Posted"}]}"##)?.hasPrefix(snapshotPrefix) == true)
     }
 
     // MARK: (e) readiness comes before any other work

@@ -7,7 +7,30 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+- **BREAKING (pre-1.0, deliberate): `PageRecipe.ready` is now `[ReadyCondition]?`, an optional list of conditions any of which
+  makes the page ready (Phase 3c).** It was `ReadyCondition?`. A single condition could not say "or", and a real app's
+  differential proof found two pages that a readiness recipe then waited out the timeout for: a login page (the old script
+  answered at once by looking at the path) and an embed page that offers only a `<video>`. The change lands before the 1.0 API
+  freeze, and the only known users are an app's own recipe files, updated in the same change. `ReadyCondition` is now
+  `{ selector?, pathPrefix?, contains? }` (`selector` is optional, `init(selector:pathPrefix:contains:)`). **Wire format:** `ready`
+  is an array; the old single-object form `"ready": {...}` is **refused** by strict decoding, through both routes, with the new
+  `ExtractionRejection.obsoleteReadyForm` (it is not read as a list of one). The canonical encoding writes `ready` as an array in
+  the given order, and a recipe without `ready` encodes byte for byte as before. The validator's locations now carry the index
+  (`ready[0].selector`, `ready[1].contains`).
+
 ### Added
+- Phase 3c, any-of readiness. **Semantics:** the collector evaluates `ready` in list order and stops at the first condition that
+  holds; it returns `null` only if none does. Exactly one of `selector` and `pathPrefix` per condition; `contains` only with
+  `selector` (plain, case-sensitive, `{name}` placeholders, as before). `pathPrefix` is a plain, case-sensitive **prefix** test on
+  `location.pathname` (so `/accounts/login` also matches `/accounts/loginx`), 1 to 128 characters, starting with `/`, of ASCII
+  letters, digits and `_ - . ~ /`, no placeholders, and it reads **no DOM** (no `querySelectorAll`). A condition that cannot be
+  evaluated (hostile selector, missing parameter, wrong type from an argument that skipped the validator) does not hold, never
+  throws, and does not stop a later condition; a parameter value over 256 characters stops the selector conditions, not a path
+  condition. The validator refuses an empty list (`disallowedReady("ready")`, use absence), more than 8 (`tooManyEntries("ready")`),
+  neither or both of `selector` and `pathPrefix` (`disallowedReady("ready[i]")`), `contains` with `pathPrefix`, and a bad prefix
+  (`disallowedReady("ready[i].pathPrefix")`). A page that is not ready still runs only the readiness selectors, makes no clone and
+  builds no snapshot. `RecipeValidator.maximumReadyConditions` and `maximumPathPrefixLength`.
 - Phase 3b, two additive collector features that a real page-polling app needed. **Readiness:** `PageRecipe.ready`, an optional
   `ReadyCondition` (`selector`, and `contains`, a plain case-sensitive substring template with at most 4 `{name}`
   placeholders, 1 to 128 printable ASCII characters). The collector returns JavaScript `null` (so a polling reader tries
