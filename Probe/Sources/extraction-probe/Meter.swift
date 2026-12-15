@@ -17,6 +17,10 @@ import Glibc
 /// is a different question (leaks, soak), and a different metric. Because the probe is a fresh process that does nothing else,
 /// the baseline is the process's own start-up cost and the delta is the operation's.
 ///
+/// **On Linux the primary metric is `VmHWM`** (the same kernel quantity for the process's own address space, from
+/// `/proc/self/status`), not `ru_maxrss`, because `ru_maxrss` is inherited across `exec` and can be pinned at the launcher's peak;
+/// see ``Meter/baselineBytes()``. The probe labels the metric it used (`metric=`), and prints the raw `ru_maxrss` as the cross-check.
+///
 /// **The cross-check** is a second reading of the same quantity from a different kernel interface, so a unit or interface
 /// mistake in the primary cannot go unseen. On macOS it is the Darwin physical-footprint peak, `ledger_phys_footprint_peak`
 /// from `task_info(TASK_VM_INFO)`, which counts compressed and dirty pages rather than resident ones and is what Xcode and
@@ -48,9 +52,8 @@ enum Meter {
     /// into it, and a child started with `posix_spawn` (which Foundation's `Process` uses) shares its parent's address space
     /// until the exec, so a probe launched by a large test runner starts with the *runner's* peak in `ru_maxrss` and a
     /// baseline read from it would be too high by that much, shrinking every delta. `VmHWM` belongs to the new address space and
-    /// starts at the probe's own start-up cost. The peak is still `ru_maxrss` (the end-of-run reading is the larger of the two
-    /// only if the run really exceeded the inherited value; the probe reports `inherited` and `contaminated` so that case is
-    /// never silent).
+    /// starts at the probe's own start-up cost. The peak is `VmHWM` too (``peakBytes()``), for the same reason: an inherited
+    /// `ru_maxrss` can sit above everything a small run reaches. The probe reports `inherited`, how far the raw value started above.
     static func baselineBytes() -> UInt64? {
         #if canImport(Darwin)
         return peakResidentBytes()
@@ -59,12 +62,32 @@ enum Meter {
         #endif
     }
 
+    /// The primary peak, in bytes: `ru_maxrss` on macOS and `VmHWM` on Linux, for the reason ``baselineBytes()`` gives: on Linux the
+    /// kernel's `ru_maxrss` can sit at the launcher's peak for the whole life of the probe (a test runner whose peak exceeds what a
+    /// small run reaches), so it cannot measure a run that stays below it, while `VmHWM` always can.
+    static func peakBytes() -> UInt64? {
+        #if canImport(Darwin)
+        return peakResidentBytes()
+        #else
+        return processStatusKilobytes("VmHWM:").map { $0 * 1024 } ?? peakResidentBytes()
+        #endif
+    }
+
+    /// The name of the primary metric on this platform.
+    static var primaryMetric: String {
+        #if canImport(Darwin)
+        return "ru_maxrss"
+        #else
+        return "VmHWM"
+        #endif
+    }
+
     /// The name of the cross-check metric on this platform.
     static var crossCheckMetric: String {
         #if canImport(Darwin)
         return "phys_footprint_peak"
         #else
-        return "VmHWM"
+        return "ru_maxrss"
         #endif
     }
 
@@ -82,7 +105,9 @@ enum Meter {
         guard index + 1 < words.count else { return nil }
         return UInt64(words[index + 1]) << 32 | UInt64(UInt32(bitPattern: words[index]))
         #else
-        return processStatusKilobytes("VmHWM:").map { $0 * 1024 }
+        // The raw kernel value, which on Linux can include the launcher's peak (see ``baselineBytes()``): informational, and the
+        // reason the primary metric there is VmHWM.
+        return peakResidentBytes()
         #endif
     }
 }

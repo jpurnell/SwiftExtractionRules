@@ -1,5 +1,5 @@
 {
-  "originHash" : "73474e8d49948fdab21685566bbd8e3d7d5b53ad842bb57986dce7a2d5021aa9",
+  "originHash" : "c67db6f379a81ddf7adb5a4138e680bcf44aafacbf89e1a37a431b58b43249f1",
   "pins" : [
     {
       "identity" : "swift-docc-plugin",
@@ -17,15 +17,6 @@
       "state" : {
         "revision" : "b45d1f2ed151d057b54504d653e0da5552844e34",
         "version" : "1.0.0"
-      }
-    },
-    {
-      "identity" : "swift-process-kernel",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/jpurnell/swift-process-kernel.git",
-      "state" : {
-        "revision" : "ac69f8304541546d1e87d358ed49fe93cf6777cc",
-        "version" : "1.1.0"
       }
     }
   ],

@@ -4,7 +4,6 @@ import os
 #endif
 import Testing
 @testable import SwiftExtractionRules
-import ExtractionProbeSupport
 
 extension HeavyTests {
 /// Time and memory for an 8 MiB document of realistic shape.
@@ -15,9 +14,21 @@ extension HeavyTests {
 /// `swift test -c release` (see the project's session summary for the recorded values).
 @Suite("Performance and memory, 8 MiB document", .serialized)
 struct PerformanceTests {
-    /// About 8 MiB: records of identifiers, captions, numbers, booleans and nested objects, like a platform response. The
-    /// generator is shared with the memory probe, so the two measure the same bytes.
-    static func realisticDocument() -> Data { ReferenceDocument.realistic(bytes: 8 << 20) }
+    /// About 8 MiB: records of identifiers, captions, numbers, booleans and nested objects, like a platform response.
+    static func realisticDocument() -> Data {
+        var text = "{\"data\":{\"items\":["
+        var index = 0
+        while text.utf8.count < (8 << 20) - 1_000 {
+            if index > 0 { text += "," }
+            let caption = String(repeating: "caption text \u{e9} ", count: 14) + String(index)
+            text += "{\"id\":\"\(index)\",\"code\":\"C\(index)x\",\"media_type\":\(index % 3),\"caption\":{\"text\":\"\(caption)\"},"
+            text += "\"image_versions2\":{\"candidates\":[{\"url\":\"https://x.example/a/\(index).jpg\",\"width\":640,\"height\":640},"
+            text += "{\"url\":\"https://x.example/b/\(index).jpg\",\"width\":1080,\"height\":1080}]},\"is_video\":false,\"score\":\(index).25}"
+            index += 1
+        }
+        text += "]}}"
+        return Data(text.utf8)
+    }
 
     @Test("an 8 MiB realistic document parses within the time bound at default limits")
     func timing() throws {
@@ -40,7 +51,7 @@ struct PerformanceTests {
         #endif
     }
 
-    @Test("the 8 MiB read succeeds under footprint sampling and records its in-suite footprint delta (the budget is in the probe test)")
+    @Test("the 8 MiB read succeeds under footprint sampling and records its in-suite footprint delta (the budget is in the probe)")
     func memory() throws {
         #if canImport(Darwin)
         let data = Self.realisticDocument()
@@ -65,7 +76,7 @@ struct PerformanceTests {
         let peak = highest.withLock { $0 }
         let delta = peak > baseline ? peak - baseline : 0
         print("MEMORY 8MiB footprint delta MB: \(Double(delta) / 1_000_000)")
-        // The absolute footprint budget moved to ExtractionProbeTests: its read-and-evaluate bound contains this read.
+        // The absolute footprint budget lives in the probe (Probe/, run with scripts/run-probe.sh): its read-and-evaluate bound contains this read.
         withExtendedLifetime(result) {}
         #endif
     }

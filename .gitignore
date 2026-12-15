@@ -17,3 +17,7 @@ CLAUDE.local.md
 
 # Vendored framework — replaceable, never tracked. See development-guidelines/scripts/update.sh
 development-guidelines/
+
+# The probe sub-package's build products
+Probe/.build/
+Probe/.swiftpm/

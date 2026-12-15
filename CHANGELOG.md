@@ -8,28 +8,19 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
-- **A durable memory probe.** `extraction-probe`, an internal executable target (not a product; no public API change), measures
-  the extractor over the reference document in a fresh process and prints one result line (`probe=1`): peak resident size
-  (`ru_maxrss`, normalised to bytes) before and after, `delta`, `run_delta`, a cross-check (Darwin physical-footprint peak, or
-  `VmHWM` on Linux), fuel, seconds, configuration, OS and architecture. Options `--document`, `--file` and
-  `--selftest-allocate <MiB>` (the meter's own validation against a known allocation). `ExtractionProbeTests` launches it as a
-  child process five times and asserts the minimum against the ceilings in `ProbeBudget.swift` (release: `run_delta` under
-  40 MB, `delta` under 50 MB; debug: a sanity bound only); it is skipped, visibly, on iOS and visionOS. On Linux the probe's
-  baseline is `VmHWM`, not `ru_maxrss`, because `ru_maxrss` is inherited across `exec` (a probe launched by a large test runner
-  would start with the runner's peak); the line reports `inherited` and `contaminated` so that case is never silent.
-
-### Dependencies
-- `swift-process-kernel` (from 1.1.0), a **test-only** dependency of `ExtractionProbeTests`, used to spawn the probe. No library or
-  executable target depends on it, but SwiftPM resolves test-only dependencies for consumers, so consumers resolve it too. SwiftPM
-  also exposes the `extraction-probe` executable target as an implicit executable product; the library product is unchanged.
+- **A durable memory probe, in the separate package `Probe/`** (no change to this package's manifest: one library product, one
+  dependency). `extraction-probe` measures the extractor over the reference document in a fresh process and prints one result line
+  (`probe=1`): peak resident size (`ru_maxrss`, bytes) before and after, `delta`, `run_delta`, a cross-check, fuel, seconds,
+  configuration, OS and architecture; `--document`, `--file` and `--selftest-allocate <MiB>` (the meter's own validation). Its
+  test launches it as a child process five times through `swift-process-kernel` and asserts the minimum against the ceilings in
+  `ProbeBudget.swift` (release: `run_delta` under 40 MB, `delta` under 50 MB). It is a separate package because an executable
+  target is published as a product and a test dependency is resolved for consumers. **The root `swift test` does not run it:** run
+  `scripts/run-probe.sh` before tagging. The in-suite tests pin the reference document and program by length and digest.
 
 ### Changed
 - The in-suite absolute footprint assertions (`EvaluatorMemoryTests.memory`, `PerformanceTests.memory`) moved to the probe test;
-  the in-suite tests still run the workload and print their figure. The reference document generator is shared (internal
-  `ExtractionProbeSupport` target) and now builds into a reserved buffer: byte-identical output, without the tens of megabytes
-  of scaffolding the old generator left in the process.
-
-### Changed
+  the in-suite tests still run the workload and print their figure. The remaining time-bound comments now say they are time
+  budgets that stay in the suite until the resource-budget tooling covers time.
 - **BREAKING (pre-1.0, deliberate): `PageRecipe.ready` is now `[ReadyCondition]?`, an optional list of conditions any of which
   makes the page ready (Phase 3c).** It was `ReadyCondition?`. A single condition could not say "or", and a real app's
   differential proof found two pages that a readiness recipe then waited out the timeout for: a login page (the old script

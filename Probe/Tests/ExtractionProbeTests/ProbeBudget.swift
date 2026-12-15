@@ -9,6 +9,8 @@ enum ProbeBudget {
     /// The metric the ceilings are written in: `ru_maxrss` from `getrusage(RUSAGE_SELF)`, normalised to bytes by the probe
     /// (the kernel reports bytes on macOS and kilobytes on Linux). It is a high-water mark, so the delta is the growth of the
     /// high-water mark, the right figure for a peak budget.
+    /// On Linux the probe uses `VmHWM` instead (the same quantity for the process's own address space; `ru_maxrss` is inherited
+    /// across `exec` there), and says so in `metric=`.
     static let metric = "ru_maxrss"
 
     /// The unit of every number in this file and in the probe's result line.

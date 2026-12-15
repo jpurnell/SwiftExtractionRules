@@ -4,7 +4,6 @@ import os
 #endif
 import Testing
 @testable import SwiftExtractionRules
-import ExtractionProbeSupport
 
 private typealias C = Calibration
 
@@ -73,7 +72,7 @@ struct EvaluatorMemoryTests {
         #expect((outcome?.fuelUsed ?? Int.max) < ExtractionLimits.standard.fuel)
     }
 
-    @Test("the 8 MiB evaluation succeeds under footprint sampling and records its in-suite footprint delta (the budget is in the probe test)")
+    @Test("the 8 MiB evaluation succeeds under footprint sampling and records its in-suite footprint delta (the budget is in the probe)")
     func memory() throws {
         #if canImport(Darwin)
         let data = PerformanceTests.realisticDocument()
@@ -103,7 +102,7 @@ struct EvaluatorMemoryTests {
         let peak = highest.withLock { $0 }
         let delta = peak > baseline ? peak - baseline : 0
         print("EVALUATOR MEMORY 8MiB read + evaluate: footprint delta MB \(Double(delta) / 1_000_000)")
-        // The absolute footprint budget moved to ExtractionProbeTests (fresh process, release).
+        // The absolute footprint budget lives in the probe (Probe/, run with scripts/run-probe.sh): a fresh process, release.
         #endif
     }
 

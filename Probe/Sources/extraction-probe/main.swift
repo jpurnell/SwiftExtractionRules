@@ -7,8 +7,8 @@ import SwiftExtractionRules
 // One run measures one operation in a process that has done nothing else, and prints exactly ONE result line of `key=value`
 // pairs on standard output (format version `probe=1`; every number is bytes except `seconds` and `fuel`):
 //
-//   probe=1 mode=extract document=<name> config=<debug|release> os=<os> arch=<arch> metric=ru_maxrss unit=bytes
-//   baseline=<n> inherited=<n> contaminated=<0|1> built=<n> peak=<n> delta=<n> run_delta=<n> xcheck_metric=<name> xcheck_baseline=<n> xcheck_peak=<n> xcheck_delta=<n>
+//   probe=1 mode=extract document=<name> config=<debug|release> os=<os> arch=<arch> metric=<ru_maxrss|VmHWM> unit=bytes
+//   baseline=<n> inherited=<n> built=<n> peak=<n> delta=<n> run_delta=<n> xcheck_metric=<name> xcheck_baseline=<n> xcheck_peak=<n> xcheck_delta=<n>
 //   fuel=<n> seconds=<x> outcome=<ok|failure>
 //
 // (one line; wrapped above). `baseline` is the peak resident size BEFORE the document is built or read; `built` is the same
@@ -126,7 +126,7 @@ case .selftest(let mebibytes):
 case .document(let name):
     label = name
     guard let data = ReferenceDocument.document(named: name) else { fail("unknown document", status: 2) }
-    built = max(Meter.peakResidentBytes() ?? baseline, baseline)
+    built = max(Meter.peakBytes() ?? baseline, baseline)
     let extractor = makeExtractor()
     let clock = ContinuousClock()
     var measurement: ExtractionMeasurement?
@@ -137,7 +137,7 @@ case .document(let name):
 case .file(let path):
     label = "file"
     let data = readFile(path)
-    built = max(Meter.peakResidentBytes() ?? baseline, baseline)
+    built = max(Meter.peakBytes() ?? baseline, baseline)
     let extractor = makeExtractor()
     let clock = ContinuousClock()
     var measurement: ExtractionMeasurement?
@@ -149,13 +149,12 @@ case .file(let path):
     }
 }
 
-guard let peak = Meter.peakResidentBytes() else { fail("getrusage failed", status: 1) }
+guard let peak = Meter.peakBytes() else { fail("getrusage failed", status: 1) }
 let crossPeak = Meter.crossCheckPeakBytes()
 let delta = peak > baseline ? peak - baseline : 0
-// `inherited` is how much higher the kernel's peak was at start than the process's own baseline (Linux: the parent's peak,
-// carried across exec). `contaminated=1` means the run never rose above it, so the delta says nothing about the run.
+// `inherited` is how much higher the kernel's `ru_maxrss` was at start than the process's own baseline (Linux: the launcher's peak,
+// carried across exec); it is informational, because the Linux metric is VmHWM, which does not carry it.
 let inherited = startingPeak > baseline ? startingPeak - baseline : 0
-let contaminated = inherited > 0 && peak <= startingPeak
 let runDelta = peak > built ? peak - built : 0
 func text(_ value: UInt64?) -> String { value.map(String.init) ?? "na" }
 let crossDelta: UInt64? = {
@@ -165,8 +164,8 @@ let crossDelta: UInt64? = {
 
 let result = line([
     ("probe", "1"), ("mode", modeName), ("document", label), ("config", Platform.configuration), ("os", Platform.os),
-    ("arch", Platform.architecture), ("metric", "ru_maxrss"), ("unit", "bytes"),
-    ("baseline", String(baseline)), ("inherited", String(inherited)), ("contaminated", contaminated ? "1" : "0"), ("built", String(built)), ("peak", String(peak)), ("delta", String(delta)), ("run_delta", String(runDelta)),
+    ("arch", Platform.architecture), ("metric", Meter.primaryMetric), ("unit", "bytes"),
+    ("baseline", String(baseline)), ("inherited", String(inherited)), ("built", String(built)), ("peak", String(peak)), ("delta", String(delta)), ("run_delta", String(runDelta)),
     ("xcheck_metric", Meter.crossCheckMetric), ("xcheck_baseline", text(crossBaseline)), ("xcheck_peak", text(crossPeak)),
     ("xcheck_delta", text(crossDelta)),
     ("fuel", String(fuel)), ("seconds", seconds), ("outcome", outcome),

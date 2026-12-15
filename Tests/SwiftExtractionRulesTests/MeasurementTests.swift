@@ -1,7 +1,6 @@
 import Foundation
 import Testing
 @testable import SwiftExtractionRules
-import ExtractionProbeSupport
 
 /// `Extractor.measure` runs the program and reports what it cost, so a consumer can calibrate its limits from real
 /// documents without reaching into the package. The expected costs are hand-computed from the article's cost table.
@@ -77,40 +76,37 @@ private extension Result {
     }
 }
 
-/// The memory probe measures the reference workload from `ExtractionProbeSupport`; these keep it the same workload the
-/// in-suite tests build with their own builders.
-@Suite("Memory probe: the reference workload is the in-suite workload")
-struct ProbeWorkloadTests {
-    @Test("the probe's program text is exactly the in-suite reference program")
-    func programIsTheSame() {
-        #expect(ReferenceDocument.programText == programText(HeavyTests.referenceProgramText, parameters: ["code"]))
-    }
-
-    @Test("the probe's schema and parameter are the in-suite ones, and the probe's extractor finds the entry")
-    func schemaAndRun() throws {
-        #expect(ReferenceDocument.schema == HeavyTests.evaluatorSchema)
-        let extractor = try ReferenceDocument.extractor()
-        let measurement = extractor.measure(ReferenceDocument.realistic(bytes: 1 << 20), parameters: ReferenceDocument.parameters)
-        guard case .success(.record(let record)) = measurement.result else {
-            Issue.record("expected a value, got \(measurement.result)")
-            return
+/// The memory probe (`Probe/`, a separate package) builds the same 8 MiB reference document and runs the same program, from its
+/// own copy of the generator, because a sub-package cannot import this test target. Both sides pin the length and a 64-bit FNV-1a
+/// digest of the bytes (the same constants live in `Probe/Tests/ExtractionProbeTests/ProbeWorkloadTests.swift`), so drift in
+/// either copy fails its own package's tests.
+@Suite("Memory probe: the reference workload is pinned")
+struct ProbeWorkloadPinTests {
+    static func fnv1a(_ bytes: some Sequence<UInt8>) -> UInt64 {
+        var hash: UInt64 = 0xcbf2_9ce4_8422_2325
+        for byte in bytes {
+            hash ^= UInt64(byte)
+            hash = hash &* 0x0000_0100_0000_01b3
         }
-        #expect(record["code"] == .string("C777x"))
+        return hash
     }
 
-    @Test("the generator is deterministic and the named documents are the sizes they say")
-    func documents() throws {
-        #expect(ReferenceDocument.realistic(bytes: 1 << 20) == ReferenceDocument.realistic(bytes: 1 << 20))
-        let eight = try #require(ReferenceDocument.document(named: "realistic-8mib"))
-        #expect(eight.count == 8_387_917, "the reference document is pinned byte for byte by its length (and was checked equal to the original generator's output)")
-        let one = try #require(ReferenceDocument.document(named: "realistic-1mib"))
-        #expect(one.count > 1_000_000 && one.count <= 1 << 20)
-        #expect(ReferenceDocument.document(named: "nope") == nil)
+    @Test("the 8 MiB reference document is exactly the bytes the probe pins")
+    func documentIsPinned() {
+        let data = HeavyTests.PerformanceTests.realisticDocument()
+        #expect(data.count == 8_387_917)
+        #expect(Self.fnv1a(data) == 0x7a3a_9e11_d179_c64c)
+    }
+
+    @Test("the reference program text is exactly the program the probe pins")
+    func programIsPinned() {
+        let text = programText(HeavyTests.referenceProgramText, parameters: ["code"])
+        #expect(text.utf8.count == 1090)
+        #expect(Self.fnv1a(text.utf8) == 0x56d4_5cbf_9054_0ab3)
     }
 }
 
 extension HeavyTests {
-    /// The in-suite reference program text (built with the test builders), for comparison with the probe's.
+    /// The in-suite reference program text (built with the test builders), for the pin above.
     static var referenceProgramText: String { EvaluatorMemoryTests.program }
-    static var evaluatorSchema: Schema { EvaluatorMemoryTests.schema }
 }
