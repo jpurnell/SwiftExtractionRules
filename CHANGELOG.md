@@ -7,7 +7,22 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-15
+
+The first release. What 1.0.0 is: a bounded, closed extraction language (39 operators, a fuel limit, a strict bounded JSON
+reader), its validator and evaluator, and the recipes through which a rule set parameterises the two actions with side
+effects, reading a loaded page and calling an endpoint. Everything below was built before this release, in the order it is
+listed (the entries are kept as they were written, including the changes that broke the API before there was a version to
+break). What 1.0.0 adds is the promise: see Stability in the README for exactly what is fixed for 1.x (the language, its
+failures and its fuel costs; the Swift API's source, except that enums may gain cases), what may change in a minor release
+(the defaults of `ExtractionLimits`, with a changelog entry), how an older consumer refuses a newer rule set, and what is not
+promised. The defaults were checked on a real device against real pages before release; the figures are in Stability.
+
 ### Added
+- **Stability**, in the README and pointed to from the DocC catalogue: what is fixed for 1.x, what may change in a minor
+  release (enum cases, the defaults of `ExtractionLimits`), how an older consumer detects a newer rule set (a typed
+  rejection), and what is not promised. A usage example and the `@unknown default` guidance (compiled, and checked against a
+  source-built dependency) are in the README.
 - **A durable memory probe, in the separate package `Probe/`** (no change to this package's manifest: one library product, one
   dependency). `extraction-probe` measures the extractor over the reference document in a fresh process and prints one result line
   (`probe=1`): peak resident size (`ru_maxrss`, bytes) before and after, `delta`, `run_delta`, a cross-check, fuel, seconds,
@@ -18,11 +33,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `scripts/run-probe.sh` before tagging. The in-suite tests pin the reference document and program by length and digest.
 
 ### Changed
+- Documentation reconciled with the code: the article's statement that the fuel numbers are "frozen with the language
+  version" now says what is promised (the cost table is fixed for 1.x, the default limits are provisional), "Calibrating the
+  fuel" records the real-page measurements, and references to the private design documents were removed from the article and
+  the doc comments. No code changed.
 - The in-suite absolute footprint assertions (`EvaluatorMemoryTests.memory`, `PerformanceTests.memory`) moved to the probe test;
   the in-suite tests still run the workload and print their figure. The remaining time-bound comments now say they are time
   budgets that stay in the suite until the resource-budget tooling covers time.
 - **BREAKING (pre-1.0, deliberate): `PageRecipe.ready` is now `[ReadyCondition]?`, an optional list of conditions any of which
-  makes the page ready (Phase 3c).** It was `ReadyCondition?`. A single condition could not say "or", and a real app's
+  makes the page ready.** It was `ReadyCondition?`. A single condition could not say "or", and a real app's
   differential proof found two pages that a readiness recipe then waited out the timeout for: a login page (the old script
   answered at once by looking at the path) and an embed page that offers only a `<video>`. The change lands before the 1.0 API
   freeze, and the only known users are an app's own recipe files, updated in the same change. `ReadyCondition` is now
@@ -33,7 +52,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   (`ready[0].selector`, `ready[1].contains`).
 
 ### Added
-- Phase 3c, any-of readiness. **Semantics:** the collector evaluates `ready` in list order and stops at the first condition that
+- Any-of readiness and the path-prefix condition. **Semantics:** the collector evaluates `ready` in list order and stops at the first condition that
   holds; it returns `null` only if none does. Exactly one of `selector` and `pathPrefix` per condition; `contains` only with
   `selector` (plain, case-sensitive, `{name}` placeholders, as before). `pathPrefix` is a plain, case-sensitive **prefix** test on
   `location.pathname` (so `/accounts/login` also matches `/accounts/loginx`), 1 to 128 characters, starting with `/`, of ASCII
@@ -44,7 +63,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   neither or both of `selector` and `pathPrefix` (`disallowedReady("ready[i]")`), `contains` with `pathPrefix`, and a bad prefix
   (`disallowedReady("ready[i].pathPrefix")`). A page that is not ready still runs only the readiness selectors, makes no clone and
   builds no snapshot. `RecipeValidator.maximumReadyConditions` and `maximumPathPrefixLength`.
-- Phase 3b, two additive collector features that a real page-polling app needed. **Readiness:** `PageRecipe.ready`, an optional
+- Two additive collector features that a real page-polling app needed. **Readiness:** `PageRecipe.ready`, an optional
   `ReadyCondition` (`selector`, and `contains`, a plain case-sensitive substring template with at most 4 `{name}`
   placeholders, 1 to 128 printable ASCII characters). The collector returns JavaScript `null` (so a polling reader tries
   again) until at least one of the first 256 elements matched by the selector exists and contains the substring; it then
@@ -57,36 +76,36 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   attribute) as decimal text in the snapshot's `dom` (`"0"` for unloaded media, `null` for no element or a non-video);
   `DOMRead.Kind.isProperty`; exclusions on a property read are refused. Nothing was removed or changed.
 - `Extractor.measure(_:parameters:)` (bytes and parsed value) and `ExtractionMeasurement`: the result together with the fuel it spent, so
-  a consumer can calibrate its limits from real documents. Found necessary in the signed-rules integration review; additive.
+  a consumer can calibrate its limits from real documents. Found necessary when a signed-rules store was integrated; additive.
 - `Program.init(decoding:)`: build a program from a `JSONValue` with a typed `ExtractionRejection`, for a rules body that carries its
-  program as `JSONValue` and builds it in its validation step (found in the integration with the signed-rules store: an
+  program as `JSONValue` and builds it in its validation step (found in the integration with a signed-rules store: an
   unknown operator decoded through `JSONDecoder` surfaces there as an anonymous decoding error, with no reason).
 - The package scaffold.
 - `BoundedJSON`: a strict, iterative, linear-time RFC 8259 reader with limits on bytes, depth, nodes, string length
   and number length, document-order objects, and a duplicate-member policy (`lastWins` or `reject`).
 - `JSONValue` and `JSONNumber`: parsed JSON with ordered members; numbers keep their literal text (at most 128 characters: a valid JSONTestSuite file has an 82-character number, so the cap is above it).
 - `ExtractionLimits` (consumer-set; JSON depth is clamped to 512), `ExtractionFailure` and `ExtractionRejection`.
-- Phase 2a, the language without an evaluator: `Program`, `ExtractionExpression`, `ExtractionPredicate`, `ExtractionNumber`, `Literal` (the closed
+- The language, first without an evaluator: `Program`, `ExtractionExpression`, `ExtractionPredicate`, `ExtractionNumber`, `Literal` (the closed
   vocabulary of 39 operators), `Schema`, `ExtractedValue`, `GoldenCase`; strict decoding from bytes
   (`Program(parsing:limits:)`, duplicate members refused) and through `Decodable` (both share one decoding function over
   `JSONValue`, which is now `Codable`); a canonical `Program.encoded()`.
 - The static type system (kind and cardinality) and the validator, `Extractor(_:schema:signals:limits:golden:)`, with
   `outputDoesNotMatchSchema(path:)` paths such as `items[].url`. Golden cases are stored, not run.
 - `ExtractionFailure.signal(_:)`; `ExtractionLimits.programBytes` (256 KiB) and `.parseExpansions` (2).
-- `WritingExtractionRules`: the specification of every operator, with fourteen recorded decisions, the fuel cost table and a
-  complete worked program; and its executable form, 318 hand-computed cases in `Tests/.../Fixtures/Semantics`.
+- `WritingExtractionRules`: the specification of every operator, with recorded decisions, the fuel cost table and a
+  complete worked program; and its executable form, 331 hand-computed cases in `Tests/.../Fixtures/Semantics`.
 - Tests: the JSONTestSuite `y_` and `n_` files (MIT, vendored with its licence), exact-boundary, hostile-input,
   seeded property, performance and memory tests.
-- Phase 2b, the evaluator: `Extractor.run(_:parameters:)` over bytes or a parsed `JSONValue` (checked against the depth, node
+- The evaluator: `Extractor.run(_:parameters:)` over bytes or a parsed `JSONValue` (checked against the depth, node
   and string limits first); pure, deterministic, iterative `find`, fuel charged before the work it pays for, output limits
   enforced as values are built. `Extractor.init` now runs the consumer's golden cases and throws
-  `ExtractionRejection.goldenCaseFailed(name:)` for the first that does not produce its expected value or failure. All 287
+  `ExtractionRejection.goldenCaseFailed(name:)` for the first that does not produce its expected value or failure. All 299
   `value` and `failure` cases of the executable specification pass, with exact fuel.
 - Tests: hostile documents and programs, fuel exactness and monotonicity, determinism with a golden digest of every case's
   outcome (`Fixtures/Determinism/semantics.digest`), failures free of input text, seeded property tests over random programs
   grown from the typing rules, memory, and the `Decodable` route differences.
 
-- Phase 4, the recipes (the privileged boundary between rules and the consumer's fixed code): `PageRecipe` and `DOMRead`
+- The recipes (the privileged boundary between rules and the consumer's fixed code): `PageRecipe` and `DOMRead`
   (selectors for JSON blocks and script texts, and named reads of `text`, `textWithLineBreaks` or one of `src`, `href`,
   `content`, `value`, with exclusions); `FetchRecipe` (a path template, ordered query items and headers) with
   `url(scheme:host:parameters:)` (RFC 3986 percent-encoding of every value, dot segments and empty segments refused, the
@@ -109,7 +128,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   simulator; skipped where WebKit is absent), including an end-to-end page to record test.
 
 ### Changed
-- **`stringBytes` is split in two** (DECISION 17 of the article; pre-1.0, so a break is cheap). New
+- **`stringBytes` is split in two** (DECISION 17 of the article; made before 1.0, when a break was cheap). New
   `ExtractionLimits.inputStringBytes` (default 4 MiB, the page collector's cap for one item) bounds string *values* in an
   input document or a `parseJSON` document, and the strings `stringAfterKey` and `trimmed` produce (`inputTooLarge`); it is
   clamped to `inputBytes`. `stringBytes` (default 64 KiB) now bounds program literals, member names in input documents, and
@@ -127,3 +146,6 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Large operands pay for their size (DECISION 15 of the article): a member lookup in an object of `m` members costs `m / 64`
   more, a string comparison, prefix test or trim `n / 1024` more, a substring search or URL check `n / 256` more. Operands
   under the thresholds cost exactly what the per-item table says.
+
+[Unreleased]: https://github.com/jpurnell/SwiftExtractionRules/compare/1.0.0...HEAD
+[1.0.0]: https://github.com/jpurnell/SwiftExtractionRules/releases/tag/1.0.0

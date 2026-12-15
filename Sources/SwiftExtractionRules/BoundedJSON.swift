@@ -25,7 +25,7 @@ public enum DuplicatePolicy: Sendable, Equatable {
 /// every value including containers; member names are not counted), the length of one string or member name in
 /// decoded UTF-8 bytes (a string value by ``ExtractionLimits/inputStringBytes``, a member name by
 /// ``ExtractionLimits/stringBytes``), and the length of one number literal
-/// (``JSONNumber/maximumTextLength``). The proposal's failure vocabulary has no separate depth or node case, so these
+/// (``JSONNumber/maximumTextLength``). The failure vocabulary has no separate depth or node case, so these
 /// all map to `inputTooLarge`; a document that is not JSON at all is ``ExtractionFailure/inputMalformed``.
 ///
 /// The reader is iterative (an explicit stack, bounded by the depth limit), runs in time linear in the input, and

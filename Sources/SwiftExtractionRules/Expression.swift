@@ -16,7 +16,7 @@ public enum Literal: Sendable, Equatable {
     }
 }
 
-/// One expression of the extraction language: the closed vocabulary of the proposal's section 4.3 and its section 21.
+/// One expression of the extraction language: the closed vocabulary of 39 operators, specified in <doc:WritingExtractionRules>.
 ///
 /// An expression evaluates to a *sequence* of values (none, one or many) in document order. The meaning of every
 /// operator, with its typing rule, its behaviour on every kind of JSON, its failures and its cost, is defined in

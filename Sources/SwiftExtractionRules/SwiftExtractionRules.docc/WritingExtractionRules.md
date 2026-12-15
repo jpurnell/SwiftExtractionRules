@@ -15,11 +15,12 @@ Three things in the repository are meant to be read together:
 - the validator, ``Extractor``, which enforces the *static* half (syntax, scope, types, limits) and exists today;
 - `Tests/SwiftExtractionRulesTests/Fixtures/Semantics/`, the *executable* specification: more than 300 cases, each a
   program, an input and an expected result written by hand from this article. The evaluator satisfies every one of
-  the 299 value and failure cases (Phase 2b, extended by DECISION 17); a case it failed would be either an evaluator bug or a defect in this
-  article, to be settled here first.
+  the 299 value and failure cases; a case it failed would be either an evaluator bug or a defect in this article, to be
+  settled here first.
 
-Everything numeric below (fuel costs, limits) is **provisional**: the consumer calibrates it on real inputs, then it is
-frozen with the language version. The default fuel was calibrated in Phase 2b (see "Calibrating the fuel").
+The fuel costs below are part of the language: they are fixed for all of 1.x (see "Stability" in the package README). The
+*default limits* are not: they are the consumer's to set, the defaults are provisional, and the one that matters most, the
+default fuel, is explained under "Calibrating the fuel".
 
 > Note: the language's types are named ``ExtractionExpression``, ``ExtractionPredicate`` and ``ExtractionNumber`` because
 > Foundation declares an `Expression` and a `Predicate` of its own. Throughout this article the shorter words "expression",
@@ -140,7 +141,7 @@ for "each element", empty for the root). A field the schema requires but the pro
 - `optional(of)` declares that emptiness is acceptable. At run time it is the identity apart from clearing the
   *unusable* mark (below); statically it makes the cardinality `optional`, so it can sit where the schema says
   `.optional`. A coercion is already `optional`, so `optional` is redundant in the checker and kept for the reader
-  (see "Proposed vocabulary changes" in the Phase 2a summary).
+  (a deliberate redundancy, decided during the design of the language).
 - `list(over, element)` is always `one`: an empty `over` is an empty list, which is a value. To make an empty list a
   failure, wrap it: `required("items", nonEmpty(list(...)))`. An `element` that is empty for an item is **skipped**;
   an `element` that fails (`required`, `asURL`, `signal`) ends the whole evaluation, it does not skip the item.
@@ -154,7 +155,7 @@ for "each element", empty for the root). A field the schema requires but the pro
 Alternatives rejected: *`optional` as a type conversion* (nothing to convert); *`list` of an empty `over` being empty*
 (then "no items" and "an empty list" are the same thing and a rule cannot tell the platform's empty carousel from an
 absent one); *`coalesce` skipping alternatives that yield an empty array* (a special case for one JSON kind, and it
-removes the way to tell absent from empty, which the proposal's tests require).
+removes the way to tell absent from empty, which the design's tests require).
 
 ### The unusable mark
 
@@ -405,7 +406,7 @@ A *number* expression yields an `Int` or nothing. It is used as the `key` of `ma
 `number(member(current,"w")) on {"w":640} => 640`  `on {"w":"640"} => none`  `on {"w":640.0} => none`
 
 **`multiply`** `{"multiply": {"a": N, "b": N}}`. Evaluates `a` then `b`. If either has no number, nothing. Otherwise the product
-using overflow-reporting arithmetic; **an overflow is "no number"**. Reason: the proposal's section 7 had overflow as
+using overflow-reporting arithmetic; **an overflow is "no number"**. Reason: the original design had overflow as
 `wrongType`, but `multiply` runs inside a `key`, where no label is in scope, so the only labelled failure it could raise
 would have no label; skipping the element (as for any element with no key) is the consistent behaviour, and a saturating
 product would invent an ordering the data never had. `3037000499 * 3037000499` is a number; `3037000500 * 3037000500` is none;
@@ -435,8 +436,8 @@ what a present-but-wrong value does:
 | `asURL` | a string that is an acceptable `https` URL (below) | `FAIL wrongType(its own label)`, immediately |
 
 An absent operand is empty and **not** unusable. At a `required(label, ...)` an empty result is `FAIL wrongType(label)` if
-unusable and `FAIL missing(label)` otherwise. Outside a `required` an unusable value is simply absent. **Principle (the
-proposal's): a type mismatch is a named failure only where a label is in scope; elsewhere it is an absence.** That is why
+unusable and `FAIL missing(label)` otherwise. Outside a `required` an unusable value is simply absent. **Principle (from the
+original design): a type mismatch is a named failure only where a label is in scope; elsewhere it is an absence.** That is why
 `asString(5)` is not a failure by itself (there may be a fallback) but `required("title", asString(5))` is
 `wrongType("title")`. Alternatives rejected: *stringifying numbers* (`asString(5)` = `"5"`; convenient, but then a field that
 turned from a string into a number is accepted silently, which is exactly the change rules exist to catch); *parsing
@@ -484,7 +485,9 @@ is **omitted** (never `null`). Cost: the node.
 **DECISION 12: the cost model.** Fuel is a count of steps, charged **before** the work it pays for; an evaluation that would
 spend more than ``ExtractionLimits/fuel`` is `FAIL budgetExceeded` at the moment the charge cannot be paid, with no partial
 output. A program that succeeds with fuel `F` succeeds with any larger fuel and gives the same value. Rules cannot change fuel.
-**All numbers are provisional and calibrated by the consumer from measurement, then frozen with the language version.**
+**The charges below are fixed for all of 1.x**: a program that succeeds with a given fuel keeps succeeding with it, because a
+1.x release may lower the cost of something but never raises it. The *limit* that these charges are spent against
+(``ExtractionLimits/fuel``) is the consumer's and is provisional.
 
 | Charge | Amount | Reason |
 |---|---|---|
@@ -517,8 +520,8 @@ first, member, input) + 3 items (member, first, asString) = **9**.
 *Measuring it yourself.* ``Extractor/measure(_:parameters:)-(Data,_)`` runs a program exactly as `run` does and reports the
 fuel it spent (``ExtractionMeasurement/fuelUsed``) beside the result, with no second evaluation and no text from the
 input. Run it over a representative sample of your real documents, take the largest cost, and keep a margin before
-choosing ``ExtractionLimits/fuel``. The defaults below were chosen the same way, from synthetic documents; yours should come
-from your own.
+choosing ``ExtractionLimits/fuel``. The defaults below were first chosen from synthetic documents and then checked against real ones (next paragraph);
+yours should come from your own.
 
 The default ``ExtractionLimits/fuel`` is **1,500,000**, chosen from measurement so that two things hold together.
 
@@ -527,6 +530,12 @@ entry by `id` with one of three shapes), keeps the fullest with `maxBy`, maps 3,
 with 600-byte titles and a URL each, and builds an output of about 0.65 MB. Its cost is 1,863 fuel on a document of
 1,000 nodes, 92,123 on 50,000 nodes and **819,408 on 500,000 nodes** (8.36 MB, the largest the other defaults admit): 55% of
 the default. The earlier default of 200,000 could not even visit every node of such a document once.
+
+*Real pages cost far less.* The default was checked on a real device, over real page snapshots from 21 KB to 1.15 MB
+(the input cap is 8 MiB): those documents cost between 305 and 114,464 fuel, against 1,500,000, and their JSON nested 21
+levels deep, against a limit of 64. The default is therefore a ceiling chosen for safety, with more than an order of
+magnitude of room over what was measured, not an estimate of a typical page; this is also why it stays provisional (see
+"Stability" in the package README).
 
 *The worst case at the ceiling is bounded in time.* Time per unit of fuel is about 30 to 40 ns for ordinary work in a release
 build (and about 450 to 500 ns in a debug build), and the dearest single unit measured is a substring search or URL check of a
@@ -673,7 +682,7 @@ conformance of `Program` is the third route, and shares the weakness of `init(de
 
 A program is `{"languageVersion": 1, "parameters": ["p", ...], "output": E}`, all three members required. Parameter and
 `let` names are 1 to 64 of `A-Za-z0-9_`; labels and record field names are 1 to 64 printable ASCII characters (the space
-is allowed: `"image address"`). The language has **39 operators**: the 35 of the proposal's section 4.3 plus the four that its section 21 adds (`signal`,
+is allowed: `"image address"`). The language has **39 operators**: the 35 of the original design plus the four that its review added (`signal`,
 `startsWith`, `contains`, `trimmed`), counted as 4 roots, 2 binding, 3 navigation, 1 search, 3 selection, 2 fallback and
 condition, 3 strings (`parseJSON`, `stringAfterKey`, `trimmed`), 1 outcome, 4 output construction (`record`, `list`,
 `required`, `optional`), 5 coercions, 7 predicates and 4 numbers.
@@ -1165,7 +1174,7 @@ to be always ready); each condition has exactly one of `selector` and `pathPrefi
 placeholders whose names are a letter followed by up to 31 letters, digits or underscores, and no other brace. The
 canonical encoding writes `ready` as an array in the given order.
 
-**The old form is refused.** Before Phase 3c `ready` was one object. That form is refused by strict decoding with
+**The old form is refused.** In the pre-release versions `ready` was one object. That form is refused by strict decoding with
 ``ExtractionRejection/obsoleteReadyForm`` (it is not quietly read as a list of one): write `"ready": [ { ... } ]`.
 
 The conditions are tested before anything else the recipe asks for, so a page that is not ready costs one selector query per
@@ -1192,7 +1201,7 @@ program's declared parameters, and a value reaches the URL only after percent-en
 | A rule can | A rule cannot |
 |---|---|
 | choose which elements of the page are read, by a selector in a small documented language | run a selector the validator has not accepted (no `:has(`, `:is(`, `:where(`, no comma lists, at most 8 combinators, 128 characters) |
-| choose the text or one of four attributes to read, and what to exclude from a clone | read markup or any other attribute, change the page, navigate, or make the page run anything |
+| choose the text, one of four attributes or one of two properties (`videoWidth`, `videoHeight`) to read, and what to exclude from a clone | read markup or any other attribute, change the page, navigate, or make the page run anything |
 | choose a path template and query on the host the consumer pinned | name a host, a scheme, userinfo or a port; add a path segment, a query or a fragment through a value; use `..` or `.` segments |
 | send headers the consumer allow-listed | send `Cookie`, `Authorization`, `Host`, `Proxy-Authorization`, `Set-Cookie`, `Content-Length`, `Transfer-Encoding`, `Connection`, `Keep-Alive`, `TE`, `Trailer`, `Upgrade`, `Expect`, or any `Proxy-` or `Sec-` header, **even if the consumer lists it**; send a value with a control character or non-ASCII text |
 | pass any value a program computes, as a placeholder | alter the bounds: every cap, count and length is in the consumer's code and the collector's script |

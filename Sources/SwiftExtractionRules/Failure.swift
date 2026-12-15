@@ -7,7 +7,7 @@
 /// ## Mapping from the bounded JSON reader
 ///
 /// ``BoundedJSON`` reports a document that exceeds the byte, depth, node, string or number-length limit as
-/// ``inputTooLarge``: each is "the input is bigger than the consumer allowed", and the proposal's vocabulary has no
+/// ``inputTooLarge``: each is "the input is bigger than the consumer allowed", and the failure vocabulary has no
 /// separate case for depth or node count. A document that is not valid RFC 8259 JSON is ``inputMalformed``.
 public enum ExtractionFailure: Error, Sendable, Equatable {
     /// The input exceeded a size limit: its byte length, its nesting depth, its node count, or the length of one

@@ -138,7 +138,7 @@ public struct PageRecipe: Sendable, Equatable {
     /// makes the page ready, evaluated in list order and stopping at the first that holds. While none holds the collector
     /// returns `null`. See ``ReadyCondition``.
     ///
-    /// Before Phase 3c this was a single condition; the single-object form is refused by decoding with
+    /// In the pre-release versions this was a single condition; the single-object form is refused by decoding with
     /// ``ExtractionRejection/obsoleteReadyForm``.
     public var ready: [ReadyCondition]?
 
