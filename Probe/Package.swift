@@ -1,5 +1,5 @@
 // swift-tools-version: 6.2
-// legibility:description: The fresh-process memory probe for SwiftExtractionRules and the test that asserts its budget. Test-only; a root package, never a dependency.
+// legibility:description: The fresh-process memory and time probe for SwiftExtractionRules (on SwiftResourceMeter) and the test that asserts its declared budget. Test-only; a root package, never a dependency.
 //
 // This package is separate from the one in the parent directory on purpose. The probe is an executable (SwiftPM publishes every
 // executable target of a package as a product) and its test spawns a process through swift-process-kernel (SwiftPM resolves a
@@ -17,7 +17,9 @@ let package = Package(
     ],
     dependencies: [
         .package(name: "SwiftExtractionRules", path: ".."),
-        .package(url: "https://github.com/jpurnell/swift-process-kernel.git", from: "1.1.0"),
+        // The meter and the runner. By path while SwiftResourceMeter is untagged (a sibling of this repository); a version
+        // requirement replaces it at the tag. The runner brings swift-process-kernel, so it is no longer declared here.
+        .package(name: "SwiftResourceMeter", path: "../../SwiftResourceMeter"),
     ],
     targets: [
         // The reference document and program the probe measures (the root package's tests pin the same bytes).
@@ -31,6 +33,7 @@ let package = Package(
             dependencies: [
                 .product(name: "SwiftExtractionRules", package: "SwiftExtractionRules"),
                 "ExtractionProbeSupport",
+                .product(name: "SwiftResourceMeter", package: "SwiftResourceMeter"),
             ],
             swiftSettings: [.enableUpcomingFeature("ApproachableConcurrency")]
         ),
@@ -40,7 +43,8 @@ let package = Package(
             dependencies: [
                 "extraction-probe",
                 "ExtractionProbeSupport",
-                .product(name: "ProcessKernel", package: "swift-process-kernel"),
+                .product(name: "SwiftResourceMeter", package: "SwiftResourceMeter"),
+                .product(name: "SwiftResourceMeterRunner", package: "SwiftResourceMeter"),
             ],
             swiftSettings: [.enableUpcomingFeature("ApproachableConcurrency")]
         ),

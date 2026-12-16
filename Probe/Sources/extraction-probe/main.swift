@@ -1,28 +1,26 @@
 import ExtractionProbeSupport
 import Foundation
 import SwiftExtractionRules
+import SwiftResourceMeter
 
-// extraction-probe: the fresh-process memory probe.
+// extraction-probe: the fresh-process probe for SwiftExtractionRules, on SwiftResourceMeter.
 //
-// One run measures one operation in a process that has done nothing else, and prints exactly ONE result line of `key=value`
-// pairs on standard output (format version `probe=1`; every number is bytes except `seconds` and `fuel`):
-//
-//   probe=1 mode=extract document=<name> config=<debug|release> os=<os> arch=<arch> metric=<ru_maxrss|VmHWM> unit=bytes
-//   baseline=<n> inherited=<n> built=<n> peak=<n> delta=<n> run_delta=<n> xcheck_metric=<name> xcheck_baseline=<n> xcheck_peak=<n> xcheck_delta=<n>
-//   fuel=<n> seconds=<x> outcome=<ok|failure>
-//
-// (one line; wrapped above). `baseline` is the peak resident size BEFORE the document is built or read; `built` is the same
-// high-water mark after it is built, before the extractor runs; `peak` is after the run; `delta = peak - baseline` (the whole
-// job, input included) and `run_delta = peak - built` (the extractor's own cost, with the input already held by the caller,
-// which is what the proposal's 40 MB budget has always meant).
+// One run measures one operation in a process that does nothing else, and prints exactly ONE result line (`meter=1 ...`, see
+// `ResultLine`) on standard output: the peak resident size before the document is built (`baseline`), after it is built and
+// before the extractor runs (`built`), and after the run (`peak`); the process's CPU and wall time; and, as the adopter's own
+// counters, `x_fuel` (the extractor's fuel used) and the time reference measured immediately before and after the run
+// (`x_ref_before_ns`, `x_ref_after_ns`), which is what a relative time ceiling is taken against. `delta` is the whole job, input
+// included; `runDelta` is the extractor's own growth with the input already held by the caller, which is what the proposal's
+// 40 MB budget has always meant. The budget is declared in `resource-budget.json` (id `extraction.realistic-8mib`).
 //
 // Options (exactly one mode):
 //   --document <name>          a named reference document (default: the one the budget is calibrated on)
 //   --file <path>              a real captured snapshot instead; the path is read, never printed
 //   --selftest-allocate <MiB>  validate the meter: allocate and touch a known number of MiB, report the same line shape
 //
-// Exit status: 0 with the line on success; 2 for a usage error; 1 if the reference document does not extract (a measurement
-// of a broken run is never printed as a result).
+// Exit status: 0 with the line on success; 2 for a usage error; 1 if the reference document does not extract or the meter fails
+// (a measurement of a broken run is never printed as a result). `--file` is the exception: a snapshot that does not extract is
+// printed with outcome=failure, so the caller can see what was measured and that it was a broken run.
 
 enum Mode {
     case document(String)
@@ -49,7 +47,7 @@ func parse(_ arguments: [String]) -> Mode {
             mode = .document(value)
         case "--file": mode = .file(value)
         case "--selftest-allocate":
-            guard let mebibytes = Int(value), mebibytes > 0, mebibytes <= 4096 else {
+            guard let mebibytes = Int(value), MeterSelfTest.mebibyteRange.contains(mebibytes) else {
                 fail("--selftest-allocate needs a whole number of MiB from 1 to 4096", status: 2)
             }
             mode = .selftest(mebibytes)
@@ -57,24 +55,6 @@ func parse(_ arguments: [String]) -> Mode {
         }
     }
     return mode ?? .document(ReferenceDocument.defaultName)
-}
-
-/// Allocates `mebibytes` MiB, writes every byte (so every page is resident) and returns a checksum read back from the buffer,
-/// then releases it. The buffer is heap memory from the allocator, written with a non-zero value and read back into a value
-/// that is printed, so the compiler can neither elide the allocation nor leave the pages untouched. The caller reads the peak
-/// BEFORE this returns' deallocation matters: the peak is a high-water mark, so freeing afterwards does not lower it.
-func allocateAndTouch(mebibytes: Int) -> UInt64 {
-    let count = mebibytes << 20
-    let buffer = UnsafeMutablePointer<UInt8>.allocate(capacity: count)
-    buffer.initialize(repeating: 0xA5, count: count)
-    var checksum: UInt64 = 0
-    var offset = 0
-    while offset < count {
-        checksum &+= UInt64(buffer[offset])
-        offset += 4096
-    }
-    buffer.deallocate()
-    return checksum
 }
 
 func makeExtractor() -> Extractor {
@@ -91,83 +71,54 @@ func readFile(_ path: String) -> Data {
     return data
 }
 
-/// A duration in seconds as a fixed four-place decimal, in integer arithmetic (no locale, no C format string, no float).
-func fixed4(_ duration: Duration) -> String {
-    let components = duration.components
-    let tenThousandths = max(components.seconds, 0) * 10_000 + max(components.attoseconds, 0) / 100_000_000_000_000
-    let fraction = String(tenThousandths % 10_000)
-    return "\(tenThousandths / 10_000)." + String(repeating: "0", count: 4 - fraction.count) + fraction
-}
-
-func line(_ pairs: [(String, String)]) -> String {
-    pairs.map { "\($0.0)=\($0.1)" }.joined(separator: " ")
-}
-
-let mode = parse(Array(CommandLine.arguments.dropFirst()))
-
-// The baseline comes first: before any document is built or file read.
-guard let baseline = Meter.baselineBytes(), let startingPeak = Meter.peakResidentBytes() else { fail("getrusage failed", status: 1) }
-let crossBaseline = Meter.crossCheckPeakBytes()
-
-var label = ""
-var built = baseline
-var fuel = 0
-var seconds = "0.0000"
-var outcome = "ok"
-var extra: [(String, String)] = []
-var modeName = "extract"
-
-switch mode {
-case .selftest(let mebibytes):
-    modeName = "selftest"
-    label = "allocate-\(mebibytes)mib"
-    let checksum = allocateAndTouch(mebibytes: mebibytes)
-    extra = [("checksum", String(checksum))]
-case .document(let name):
-    label = name
-    guard let data = ReferenceDocument.document(named: name) else { fail("unknown document", status: 2) }
-    built = max(Meter.peakBytes() ?? baseline, baseline)
+/// Builds the input (the baseline comes first, so the input's own bytes are in `delta`), marks it built, runs the extractor once
+/// and finishes the run. The time reference is measured by the caller, outside this interval, so it costs the run nothing.
+func measureExtraction(name: String, outcomeOnFailure: Outcome?, input: () -> Data) throws(MeterError) -> ResourceMeasurement {
+    var run = try Run.begin()
+    let data = input()
+    try run.markBuilt()
     let extractor = makeExtractor()
-    let clock = ContinuousClock()
-    var measurement: ExtractionMeasurement?
-    let elapsed = clock.measure { measurement = extractor.measure(data, parameters: ReferenceDocument.parameters) }
-    seconds = fixed4(elapsed)
-    guard let measurement, case .success = measurement.result else { fail("the reference document did not extract", status: 1) }
-    fuel = measurement.fuelUsed
-case .file(let path):
-    label = "file"
-    let data = readFile(path)
-    built = max(Meter.peakBytes() ?? baseline, baseline)
-    let extractor = makeExtractor()
-    let clock = ContinuousClock()
-    var measurement: ExtractionMeasurement?
-    let elapsed = clock.measure { measurement = extractor.measure(data, parameters: ReferenceDocument.parameters) }
-    seconds = fixed4(elapsed)
-    if let measurement {
-        fuel = measurement.fuelUsed
-        if case .failure = measurement.result { outcome = "failure" }
+    let measured = extractor.measure(data, parameters: ReferenceDocument.parameters)
+    var outcome = Outcome.ok
+    if case .failure = measured.result {
+        guard let outcomeOnFailure else { fail("the reference document did not extract", status: 1) }
+        outcome = outcomeOnFailure
     }
+    return try run.finish(name: name, outcome: outcome, extras: ["fuel": String(measured.fuelUsed)])
 }
 
-guard let peak = Meter.peakBytes() else { fail("getrusage failed", status: 1) }
-let crossPeak = Meter.crossCheckPeakBytes()
-let delta = peak > baseline ? peak - baseline : 0
-// `inherited` is how much higher the kernel's `ru_maxrss` was at start than the process's own baseline (Linux: the launcher's peak,
-// carried across exec); it is informational, because the Linux metric is VmHWM, which does not carry it.
-let inherited = startingPeak > baseline ? startingPeak - baseline : 0
-let runDelta = peak > built ? peak - built : 0
-func text(_ value: UInt64?) -> String { value.map(String.init) ?? "na" }
-let crossDelta: UInt64? = {
-    guard let crossBaseline, let crossPeak else { return nil }
-    return crossPeak > crossBaseline ? crossPeak - crossBaseline : 0
-}()
+/// The same measurement with the time reference added to its extras: the line is fixed when the run finishes, and the reference
+/// measured AFTER the run cannot be known until then.
+func adding(_ reference: TimeReference, to measurement: ResourceMeasurement) -> ResourceMeasurement {
+    var extras = measurement.extras
+    extras["ref_before_ns"] = String(reference.beforeNanoseconds)
+    extras["ref_after_ns"] = String(reference.afterNanoseconds)
+    return ResourceMeasurement(
+        name: measurement.name, configuration: measurement.configuration, os: measurement.os, architecture: measurement.architecture,
+        metric: measurement.metric, baselineBytes: measurement.baselineBytes, builtBytes: measurement.builtBytes,
+        peakBytes: measurement.peakBytes, inheritedBytes: measurement.inheritedBytes, crossCheck: measurement.crossCheck,
+        cpuNanoseconds: measurement.cpuNanoseconds, wallNanoseconds: measurement.wallNanoseconds, outcome: measurement.outcome,
+        extras: extras)
+}
 
-let result = line([
-    ("probe", "1"), ("mode", modeName), ("document", label), ("config", Platform.configuration), ("os", Platform.os),
-    ("arch", Platform.architecture), ("metric", Meter.primaryMetric), ("unit", "bytes"),
-    ("baseline", String(baseline)), ("inherited", String(inherited)), ("built", String(built)), ("peak", String(peak)), ("delta", String(delta)), ("run_delta", String(runDelta)),
-    ("xcheck_metric", Meter.crossCheckMetric), ("xcheck_baseline", text(crossBaseline)), ("xcheck_peak", text(crossPeak)),
-    ("xcheck_delta", text(crossDelta)),
-    ("fuel", String(fuel)), ("seconds", seconds), ("outcome", outcome),
-] + extra)
-FileHandle.standardOutput.write(Data((result + "\n").utf8))
+do {
+    switch parse(Array(CommandLine.arguments.dropFirst())) {
+    case .selftest(let mebibytes):
+        print(try MeterSelfTest.allocate(mebibytes: mebibytes).line)
+    case .document(let name):
+        let bracketed = try TimeReference.bracket { () throws(MeterError) -> ResourceMeasurement in
+            try measureExtraction(name: name, outcomeOnFailure: nil) {
+                guard let data = ReferenceDocument.document(named: name) else { fail("unknown document", status: 2) }
+                return data
+            }
+        }
+        print(adding(bracketed.reference, to: bracketed.value).line)
+    case .file(let path):
+        let bracketed = try TimeReference.bracket { () throws(MeterError) -> ResourceMeasurement in
+            try measureExtraction(name: "file", outcomeOnFailure: .failure) { readFile(path) }
+        }
+        print(adding(bracketed.reference, to: bracketed.value).line)
+    }
+} catch {
+    fail("the meter failed: \(error)", status: 1)
+}

@@ -212,7 +212,7 @@ Linux there is no collector to run; the language and the evaluator are all of it
 
 ### What is not part of the published surface
 
-- **`Probe/`** is a separate package for measuring memory in a fresh process. It is not a product of this package,
+- **`Probe/`** is a separate package for measuring memory and time in a fresh process. It is not a product of this package,
   nothing depends on it, and it is unversioned.
 - **The tests and the fixtures** are not API.
 
@@ -243,7 +243,7 @@ After cloning, run `./scripts/bootstrap.sh` once to enable the commit hooks.
 Memory is budgeted in a **fresh process**, because an in-suite measurement reads near zero: earlier tests grow the heap and the
 allocator keeps the freed pages. The probe lives in the separate package `Probe/` (not part of this package's manifest), and
 **the root `swift test` does not run it**. Why: the probe is an executable, and SwiftPM publishes every executable target as a
-product of its package; its test spawns a process through `swift-process-kernel`, and SwiftPM resolves a manifest's test-only
+product of its package; its test spawns a process through the meter's runner (which uses `swift-process-kernel`), and SwiftPM resolves a manifest's
 dependencies for every consumer. A public library should publish one product and resolve one dependency (the DocC plugin),
 so the probe reaches the library by path from its own package. Nothing depends on it.
 
@@ -256,16 +256,20 @@ swift run -c release --package-path Probe extraction-probe --file snapshot.json 
 swift run -c release --package-path Probe extraction-probe --selftest-allocate 64 # validate the meter
 ```
 
-`extraction-probe` builds the reference document (8 MiB of platform-shaped JSON), runs the extractor once and prints **one**
-`key=value` result line (`probe=1` is the format version). The metric is the peak resident size (`ru_maxrss`, normalised to
-bytes: the kernel reports bytes on macOS and kilobytes on Linux), read before the document is built and after the run; it is a
-high-water mark, so a delta is the growth of the peak, the right figure for a peak budget. `delta` is the whole job (input
-included); `run_delta` is the extractor's own growth with the input already held. A second reading (the Darwin
-physical-footprint peak, or `VmHWM` on Linux) is printed as `xcheck_*`. The test launches the probe as a child process five times
-and asserts the **minimum** against the ceilings in `Probe/Tests/ExtractionProbeTests/ProbeBudget.swift` (the one file holding
-them, with how they were calibrated): in release `run_delta` under 40 MB and `delta` under 50 MB; in debug the figure is recorded
-and only a sanity bound is asserted. The probe has its own copy of the reference document generator; this package's tests and the
-probe's tests both pin its length and digest, so drift in either fails.
+`extraction-probe` is built on SwiftResourceMeter (a path dependency of `Probe/`
+only, until that package is tagged; this package gains no dependency). It builds the reference document (8 MiB of
+platform-shaped JSON), runs the extractor once and prints **one** result line (`meter=1`, the meter's format). The metric is the
+peak resident size (`ru_maxrss` on macOS, `VmHWM` on Linux), read before the document is built, after it is built and after the run;
+it is a high-water mark, so a delta is the growth of the peak, the right figure for a peak budget. `delta` is the whole job (input
+included); `runDelta` is the extractor's own growth with the input already held. The line also carries the process's CPU and wall
+time, a cross-check reading, the fuel used and the time reference measured around the run.
+
+**The budget is declared as data, in `resource-budget.json` at the repository root** (id `extraction.realistic-8mib`), and the
+probe's test reads it: five fresh runs, the **minimum** against each ceiling for the build configuration. In release `runDelta`
+under 40 MB and `delta` under 50 MB; in debug `delta` under 120 MB (a sanity bound). The time ceilings are **relative** (CPU time
+of the whole probe run, as a multiple of the reference workload measured in the same process), so no absolute time is asserted;
+how all of them were calibrated is in `Probe/README.md`. The probe has its own copy of the reference document generator; this
+package's tests and the probe's tests both pin its length and digest, so drift in either fails.
 
 ## License
 
