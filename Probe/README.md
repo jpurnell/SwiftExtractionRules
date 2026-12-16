@@ -1,6 +1,6 @@
 # Probe
 
-The fresh-process memory and time probe for SwiftExtractionRules, built on SwiftResourceMeter (by path, `../../SwiftResourceMeter`, until it is tagged), and the test that asserts its declared budget. Test-only; a root package that
+The fresh-process memory and time probe for SwiftExtractionRules, built on SwiftResourceMeter (`from: "1.0.0"`, from its GitHub URL), and the test that asserts its declared budget. Test-only; a root package that
 nothing depends on. It is separate from the library's package on purpose: the probe is an executable (SwiftPM publishes every
 executable target as a product) and its test spawns a process through the meter's runner, which resolves `swift-process-kernel` (SwiftPM resolves a
 manifest's dependencies for every consumer). The library is reached by path (`..`).

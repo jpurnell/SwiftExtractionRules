@@ -14,8 +14,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   meter's runner). The budget is declared as data in `resource-budget.json` (id `extraction.realistic-8mib`) and the test reads it:
   the memory ceilings are unchanged (release `runDelta` under 40 MB and `delta` under 50 MB; debug `delta` under 120 MB), and the
   probe now also asserts CPU time with **relative** ceilings (a multiple of a reference workload measured in the same process:
-  8 in release, 410 in debug, about three times the largest of 80 runs). `Probe/` reaches the meter by path
-  (`../../SwiftResourceMeter`) until the meter is tagged; this package's `Package.swift` is untouched.
+  8 in release, 410 in debug, about three times the largest of 80 runs). `Probe/` reaches the meter at its
+  released tag (`.package(url: "https://github.com/jpurnell/SwiftResourceMeter.git", from: "1.0.0")`); this package's
+  `Package.swift` is untouched.
 - Tests only; no change to the library or its API. The four time assertions (the reference workload's and the dearest
   unit's time per unit of fuel, and the 8 MiB parse and read-and-evaluate times) were absolute wall-clock bounds, and
   failed spuriously when the machine was loaded. They are now relative to a reference workload (a fixed, deterministic

@@ -17,9 +17,8 @@ let package = Package(
     ],
     dependencies: [
         .package(name: "SwiftExtractionRules", path: ".."),
-        // The meter and the runner. By path while SwiftResourceMeter is untagged (a sibling of this repository); a version
-        // requirement replaces it at the tag. The runner brings swift-process-kernel, so it is no longer declared here.
-        .package(name: "SwiftResourceMeter", path: "../../SwiftResourceMeter"),
+        // The meter and the runner, at the released tag. The runner brings swift-process-kernel, so it is not declared here.
+        .package(url: "https://github.com/jpurnell/SwiftResourceMeter.git", from: "1.0.0"),
     ],
     targets: [
         // The reference document and program the probe measures (the root package's tests pin the same bytes).

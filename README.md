@@ -256,8 +256,8 @@ swift run -c release --package-path Probe extraction-probe --file snapshot.json 
 swift run -c release --package-path Probe extraction-probe --selftest-allocate 64 # validate the meter
 ```
 
-`extraction-probe` is built on SwiftResourceMeter (a path dependency of `Probe/`
-only, until that package is tagged; this package gains no dependency). It builds the reference document (8 MiB of
+`extraction-probe` is built on SwiftResourceMeter (a version dependency of `Probe/`
+only, `from: "1.0.0"`; this package gains no dependency). It builds the reference document (8 MiB of
 platform-shaped JSON), runs the extractor once and prints **one** result line (`meter=1`, the meter's format). The metric is the
 peak resident size (`ru_maxrss` on macOS, `VmHWM` on Linux), read before the document is built, after it is built and after the run;
 it is a high-water mark, so a delta is the growth of the peak, the right figure for a peak budget. `delta` is the whole job (input
