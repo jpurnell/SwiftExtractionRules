@@ -23,13 +23,6 @@ private func declaredBudget() throws -> BudgetInventory.Entry {
     return try #require(inventory.budgets.first { $0.id == budgetID }, "resource-budget.json declares no budget \(budgetID)")
 }
 
-/// The time reference one run measured around itself, which the probe carries in the line as `x_ref_before_ns` and `x_ref_after_ns`.
-private func reference(of run: ResourceMeasurement) throws -> TimeReference {
-    let before = try #require(run.extras["ref_before_ns"].flatMap { UInt64($0) }, "no ref_before_ns in \(run.line)")
-    let after = try #require(run.extras["ref_after_ns"].flatMap { UInt64($0) }, "no ref_after_ns in \(run.line)")
-    return TimeReference(beforeNanoseconds: before, afterNanoseconds: after)
-}
-
 /// The extraction budget, measured in a fresh process by the meter (see `resource-budget.json`).
 @Suite("Extraction probe: the declared budget in a fresh process", .serialized)
 struct ProbeBudgetTests {
@@ -45,7 +38,7 @@ struct ProbeBudgetTests {
         #expect(runDelta <= delta)
         #expect(try #require(run.extras["fuel"].flatMap { UInt64($0) }) > 0)
         #expect(run.cpuNanoseconds > 0 && run.wallNanoseconds > 0)
-        #expect(try reference(of: run).nanoseconds > 0)
+        #expect(try #require(run.timeReference, "no usable reference in \(run.line)").nanoseconds > 0)
         #expect(try ResultLine.parse(run.line) == run)
     }
 
@@ -69,15 +62,19 @@ struct ProbeBudgetTests {
         let entry = try declaredBudget()
         let runs = try runner().runSet(["--document", document], runs: 5)
         let configuration = try #require(runs.first).configuration
-        // One reference per run, but a verdict takes one: the quietest run's own, so the minimum time is compared with
-        // the reference that was measured around that very run.
-        let quietest = try #require(runs.min { $0.cpuNanoseconds < $1.cpuNanoseconds })
-        let verdict = entry.budget.evaluate(runs, reference: try reference(of: quietest))
+        // Every run carries the reference it measured around itself, and the verdict uses each run's own.
+        #expect(runs.allSatisfy { $0.timeReference != nil }, "every run must carry its own time reference")
+        let verdict = entry.budget.evaluate(runs)
         print("PROBE \(configuration.rawValue) \(verdict)")
         #expect(verdict.passed, "\(verdict)")
         let declared = entry.ceilings.filter { $0.configuration == configuration }.count
         #expect(verdict.findings.count == declared, "every declared ceiling for \(configuration.rawValue) must be asserted, none skipped: \(verdict)")
         #expect(verdict.notMeasured.isEmpty, "\(verdict)")
+        // A relative finding reports one run's time with that same run's own reference, not a mix of two runs.
+        for finding in verdict.findings where finding.ratio != nil {
+            #expect(runs.contains { $0.timeReference?.nanoseconds == finding.reference && $0.value(finding.quantity) == finding.minimum },
+                    "no single run has time \(String(describing: finding.minimum)) with reference \(String(describing: finding.reference)): \(verdict)")
+        }
     }
 
     @Test("the meter reads a known allocation in this probe, independent of the extractor")
@@ -114,7 +111,7 @@ struct ProbeBudgetTests {
         defer { try? FileManager.default.removeItem(at: file) }
         let run = try runner().run(["--file", file.path])
         #expect(run.outcome == .failure)
-        let verdict = try declaredBudget().budget.evaluate([run], reference: try reference(of: run))
+        let verdict = try declaredBudget().budget.evaluate([run])
         #expect(!verdict.passed, "\(verdict)")
         #expect(!verdict.problems.isEmpty)
     }

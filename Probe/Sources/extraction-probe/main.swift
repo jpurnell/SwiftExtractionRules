@@ -87,20 +87,6 @@ func measureExtraction(name: String, outcomeOnFailure: Outcome?, input: () -> Da
     return try run.finish(name: name, outcome: outcome, extras: ["fuel": String(measured.fuelUsed)])
 }
 
-/// The same measurement with the time reference added to its extras: the line is fixed when the run finishes, and the reference
-/// measured AFTER the run cannot be known until then.
-func adding(_ reference: TimeReference, to measurement: ResourceMeasurement) -> ResourceMeasurement {
-    var extras = measurement.extras
-    extras["ref_before_ns"] = String(reference.beforeNanoseconds)
-    extras["ref_after_ns"] = String(reference.afterNanoseconds)
-    return ResourceMeasurement(
-        name: measurement.name, configuration: measurement.configuration, os: measurement.os, architecture: measurement.architecture,
-        metric: measurement.metric, baselineBytes: measurement.baselineBytes, builtBytes: measurement.builtBytes,
-        peakBytes: measurement.peakBytes, inheritedBytes: measurement.inheritedBytes, crossCheck: measurement.crossCheck,
-        cpuNanoseconds: measurement.cpuNanoseconds, wallNanoseconds: measurement.wallNanoseconds, outcome: measurement.outcome,
-        extras: extras)
-}
-
 do {
     switch parse(Array(CommandLine.arguments.dropFirst())) {
     case .selftest(let mebibytes):
@@ -112,12 +98,12 @@ do {
                 return data
             }
         }
-        print(adding(bracketed.reference, to: bracketed.value).line)
+        print(try bracketed.value.adding(extras: bracketed.reference.extras).line)
     case .file(let path):
         let bracketed = try TimeReference.bracket { () throws(MeterError) -> ResourceMeasurement in
             try measureExtraction(name: "file", outcomeOnFailure: .failure) { readFile(path) }
         }
-        print(adding(bracketed.reference, to: bracketed.value).line)
+        print(try bracketed.value.adding(extras: bracketed.reference.extras).line)
     }
 } catch {
     fail("the meter failed: \(error)", status: 1)
