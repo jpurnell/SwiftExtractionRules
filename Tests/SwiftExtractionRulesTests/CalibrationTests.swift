@@ -132,25 +132,29 @@ struct CalibrationTests {
     struct Measurement {
         var fuel: Int
         var seconds: Double
+        /// The reference workload's cost, measured before and after the runs (`TimeReference`).
+        var reference: TimeReference.Bracket
         var result: Result<ExtractedValue, ExtractionFailure>
     }
 
     /// Best of three runs of the evaluator over an already parsed document, with the fuel limit raised so it finishes.
+    /// Timed in CPU seconds, between two measurements of the reference workload.
     static func measure(_ extractor: Extractor, over document: JSONValue, parameters: [String: String]) -> Measurement {
         var best = Double.infinity
         var fuel = 0
         var result: Result<ExtractedValue, ExtractionFailure> = .failure(.inputMalformed)
-        for _ in 0..<3 {
-            let clock = ContinuousClock()
-            var outcome: (result: Result<ExtractedValue, ExtractionFailure>, fuelUsed: Int)?
-            let elapsed = clock.measure { outcome = extractor.execute(document, parameters: parameters) }
-            best = min(best, seconds(elapsed))
-            if let outcome {
-                fuel = outcome.fuelUsed
-                result = outcome.result
+        let bracketed = TimeReference.bracket {
+            for _ in 0..<3 {
+                var outcome: (result: Result<ExtractedValue, ExtractionFailure>, fuelUsed: Int)?
+                let elapsed = TimeReference.cpuSeconds { outcome = extractor.execute(document, parameters: parameters) }
+                best = min(best, elapsed)
+                if let outcome {
+                    fuel = outcome.fuelUsed
+                    result = outcome.result
+                }
             }
         }
-        return Measurement(fuel: fuel, seconds: best, result: result)
+        return Measurement(fuel: fuel, seconds: best, reference: bracketed.reference, result: result)
     }
 
     @Test("the reference workload over documents of 1,000, 50,000 and 500,000 nodes: fuel, time, and time per fuel unit")
@@ -176,16 +180,22 @@ struct CalibrationTests {
             }
             // Headroom: the workload at the largest document costs well under the default fuel (it is 55% of it).
             #expect(measured.fuel * 100 < ExtractionLimits.standard.fuel * 60, "\(nodes) nodes: \(measured.fuel) of \(ExtractionLimits.standard.fuel)")
-            // Time budget: stays in the suite until the resource-budget tooling (the SwiftResourceBudget plan) covers time; the probe measures memory only.
-            #expect(measured.seconds / Double(measured.fuel) * 1e9 < Self.nanosecondsPerFuelBound)
+            // Time budget, relative: one unit of fuel against one step of the reference workload, in this process.
+            let ratio = measured.seconds / Double(measured.fuel) * 1e9 / measured.reference.nanosecondsPerStep
+            print("RATIO reference-workload nodes=\(nodes) fuelPerRefStep=\(ratio) (reference \(measured.reference.seconds) s)")
+            #expect(ratio < Self.fuelToReferenceStepBound, "\(nodes) nodes: a fuel unit costs \(ratio) reference steps")
         }
     }
 
-    /// The bound on time per unit of fuel for ordinary work: ten times what a release build measures, and a debug build's.
+    /// The bound on the time of one unit of fuel for ordinary work, in reference steps (`TimeReference`).
+    ///
+    /// Empirical, not guessed (2026-12-16, 16 runs each, load average 6 to 90): the largest ratio seen was 22.97 in
+    /// release (18.5 with the final clock) and 59.3 in debug; the ceiling is about three times that. For scale, the old
+    /// absolute bound (500 ns) was about 215 reference steps in release.
     #if DEBUG
-    static let nanosecondsPerFuelBound = 5_000.0
+    static let fuelToReferenceStepBound = 180.0
     #else
-    static let nanosecondsPerFuelBound = 500.0
+    static let fuelToReferenceStepBound = 70.0
     #endif
 }
 }
@@ -204,10 +214,16 @@ struct DearestUnitTests {
         var schema: Schema = .record(["v": .optional(.string)])
     }
 
+    /// The bound on the time of one unit of fuel for the dearest operation, in reference steps (`TimeReference`).
+    ///
+    /// Empirical (2026-12-16, 16 runs of each of the eleven probes, load average 6 to 90): the largest ratio seen was
+    /// 364.1 in release (one outlier run of `contains` on 64 KiB strings; the next largest was 268.9) and 572.7 in
+    /// debug (the same probe); the ceiling is about three times that. For scale, the old absolute bound (1,000 ns) was
+    /// about 430 reference steps in release.
     #if DEBUG
-    static let nanosecondsBound = 40_000.0
+    static let fuelToReferenceStepBound = 1_720.0
     #else
-    static let nanosecondsBound = 1_000.0
+    static let fuelToReferenceStepBound = 1_100.0
     #endif
 
     static func strings(_ count: Int, _ make: (Int) -> String) -> String {
@@ -315,10 +331,11 @@ struct DearestUnitTests {
             let nanoseconds = measured.seconds / Double(max(measured.fuel, 1)) * 1e9
             print("DEAREST \(probe.name): fuel=\(measured.fuel) seconds=\(measured.seconds) nsPerFuel=\(nanoseconds) [\(note)]")
             #expect(measured.fuel > 0, "\(probe.name)")
-            // One microsecond per unit is what lets the default fuel be used up in about a second; a debug build is
-            // allowed forty times that (byte loops are not optimised).
-            // Time budget: stays in the suite until the resource-budget tooling (the SwiftResourceBudget plan) covers time; the probe measures memory only.
-            #expect(nanoseconds < Self.nanosecondsBound, "\(probe.name): \(nanoseconds) ns per unit of fuel")
+            // Time budget, relative: the default fuel is meant to last about a second in release; that is a statement about
+            // the dearest unit relative to the machine, so it is compared with the reference workload, not with a clock.
+            let ratio = nanoseconds / measured.reference.nanosecondsPerStep
+            print("RATIO dearest \(probe.name): fuelPerRefStep=\(ratio) (reference \(measured.reference.seconds) s)")
+            #expect(ratio < Self.fuelToReferenceStepBound, "\(probe.name): a fuel unit costs \(ratio) reference steps (\(nanoseconds) ns)")
         }
     }
 }

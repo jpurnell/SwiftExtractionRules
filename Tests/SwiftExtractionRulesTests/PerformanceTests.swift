@@ -35,21 +35,37 @@ struct PerformanceTests {
         let data = Self.realisticDocument()
         #expect(data.count > 8_000_000 && data.count <= 8 << 20)
         var best = Double.infinity
-        for _ in 0..<3 {
-            let clock = ContinuousClock()
-            var outcome: Result<JSONValue, ExtractionFailure>?
-            let elapsed = clock.measure { outcome = attempt(data) }
-            guard case .success = outcome else { Issue.record("realistic document refused: \(String(describing: outcome))"); return }
-            best = min(best, Double(elapsed.components.seconds) + Double(elapsed.components.attoseconds) / 1e18)
+        var bestWall = Double.infinity
+        var failure: String?
+        let bracketed = TimeReference.bracket {
+            for _ in 0..<3 {
+                var outcome: Result<JSONValue, ExtractionFailure>?
+                let wallStart = ContinuousClock.now
+                let elapsed = TimeReference.cpuSeconds { outcome = attempt(data) }
+                bestWall = min(bestWall, CalibrationTests.seconds(wallStart.duration(to: .now)))
+                guard case .success = outcome else { failure = String(describing: outcome); return }
+                best = min(best, elapsed)
+            }
         }
-        print("PERF 8MiB parse best-of-3 seconds: \(best)")
-        // Time budget: stays in the suite until the resource-budget tooling (the SwiftResourceBudget plan) covers time; the probe measures memory only.
-        #if DEBUG
-        #expect(best < 8.0, "debug build bound; release target is 1.5 s")
-        #else
-        #expect(best < 1.5)
-        #endif
+        if let failure { Issue.record("realistic document refused: \(failure)"); return }
+        let ratio = best / bracketed.reference.seconds
+        print("PERF 8MiB parse best-of-3 cpu seconds: \(best) (wall \(bestWall)); reference \(bracketed.reference.seconds) s; RATIO parse=\(ratio)")
+        // Time budget, relative: the parse against a fixed workload measured in this process just before and after it
+        // (the larger of the two), so the bound moves with the machine's speed and load. It stays in the suite until the
+        // resource-meter tooling (the SwiftResourceMeter plan) covers time; the probe measures memory only.
+        #expect(ratio < Self.parseToReferenceBound, "parse cost \(ratio) reference workloads (\(best) s against \(bracketed.reference.seconds) s)")
     }
+
+    /// The bound on the parse's time, in multiples of the reference workload.
+    ///
+    /// Empirical (2026-12-16, 16 runs, load average 6 to 90): the largest ratio seen was 1.403 in release and 75.6 in
+    /// debug (the parser is unoptimised there, the reference is a plain loop); the ceiling is about three times that.
+    /// For scale, the old absolute bound (1.5 s) was about 32 reference workloads in release.
+    #if DEBUG
+    static let parseToReferenceBound = 230.0
+    #else
+    static let parseToReferenceBound = 4.2
+    #endif
 
     @Test("the 8 MiB read succeeds under footprint sampling and records its in-suite footprint delta (the budget is in the probe)")
     func memory() throws {

@@ -7,6 +7,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+- Tests only; no change to the library or its API. The four time assertions (the reference workload's and the dearest
+  unit's time per unit of fuel, and the 8 MiB parse and read-and-evaluate times) were absolute wall-clock bounds, and
+  failed spuriously when the machine was loaded. They are now relative to a reference workload (a fixed, deterministic
+  CPU loop, `TimeReference`) measured in the same process immediately before and after the operation, and both are timed
+  in thread CPU time. The ceilings are about three times the largest ratio seen over 16 runs in release and in debug
+  (the figures are beside each constant); the absolute times are still printed.
+
 ## [1.0.0] - 2026-12-15
 
 The first release. What 1.0.0 is: a bounded, closed extraction language (39 operators, a fuel limit, a strict bounded JSON

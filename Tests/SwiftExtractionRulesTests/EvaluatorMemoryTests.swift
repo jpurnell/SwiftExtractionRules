@@ -41,17 +41,33 @@ struct EvaluatorMemoryTests {
         "candidates": .list(.record(["url": .url, "width": .integer, "height": .integer])),
     ])
 
+    /// The bound on the read and evaluation's time, in multiples of the reference workload.
+    ///
+    /// Empirical (2026-12-16, 16 runs, load average 6 to 90): the largest ratio seen was 1.671 in release and 89.7 in
+    /// debug; the ceiling is about three times that. For scale, the old absolute bound (1.5 s) was about 32 reference
+    /// workloads in release.
+    #if DEBUG
+    static let evaluateToReferenceBound = 270.0
+    #else
+    static let evaluateToReferenceBound = 5.0
+    #endif
+
     @Test("an 8 MiB document at the default limits is evaluated within the time bound, and finds the entry")
     func timing() throws {
         let data = PerformanceTests.realisticDocument()
         let extractor = try C.extractor(Self.program, schema: Self.schema, parameters: ["code"], limits: .standard)
         var best = Double.infinity
         var outcome: (result: Result<ExtractedValue, ExtractionFailure>, fuelUsed: Int)?
-        for _ in 0..<3 {
-            let clock = ContinuousClock()
-            let elapsed = clock.measure { outcome = extractor.execute(data, parameters: ["code": "C777x"]) }
-            best = min(best, CalibrationTests.seconds(elapsed))
+        var bestWall = Double.infinity
+        let bracketed = TimeReference.bracket {
+            for _ in 0..<3 {
+                let wallStart = ContinuousClock.now
+                let elapsed = TimeReference.cpuSeconds { outcome = extractor.execute(data, parameters: ["code": "C777x"]) }
+                bestWall = min(bestWall, CalibrationTests.seconds(wallStart.duration(to: .now)))
+                best = min(best, elapsed)
+            }
         }
+        let ratio = best / bracketed.reference.seconds
         guard case .success(.record(let record))? = outcome?.result else {
             Issue.record("expected a value, got \(String(describing: outcome?.result))")
             return
@@ -62,13 +78,11 @@ struct EvaluatorMemoryTests {
             return
         }
         #expect(candidates.count == 2)
-        print("EVALUATOR 8MiB read + evaluate best-of-3 seconds: \(best), fuel \(outcome?.fuelUsed ?? -1) of \(ExtractionLimits.standard.fuel)")
-        // Time budget: stays in the suite until the resource-budget tooling (the SwiftResourceBudget plan) covers time; the probe measures memory only.
-        #if DEBUG
-        #expect(best < 12.0, "debug build bound")
-        #else
-        #expect(best < 1.5)
-        #endif
+        print("EVALUATOR 8MiB read + evaluate best-of-3 cpu seconds: \(best) (wall \(bestWall)), fuel \(outcome?.fuelUsed ?? -1) of \(ExtractionLimits.standard.fuel); reference \(bracketed.reference.seconds) s; RATIO evaluate=\(ratio)")
+        // Time budget, relative: the read and evaluation against a fixed workload measured in this process just before and
+        // after it (the larger of the two), so the bound moves with the machine's speed and load. It stays in the suite
+        // until the resource-meter tooling (the SwiftResourceMeter plan) covers time; the probe measures memory only.
+        #expect(ratio < Self.evaluateToReferenceBound, "evaluation cost \(ratio) reference workloads (\(best) s against \(bracketed.reference.seconds) s)")
         #expect((outcome?.fuelUsed ?? Int.max) < ExtractionLimits.standard.fuel)
     }
 
