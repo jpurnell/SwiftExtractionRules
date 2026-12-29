@@ -24,6 +24,36 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   in thread CPU time. The ceilings are about three times the largest ratio seen over 16 runs in release and in debug
   (the figures are beside each constant); the absolute times are still printed.
 
+## [1.1.0] - Unreleased
+
+Additive: no 1.0.0 recipe, program or signature changes meaning, encoding or spelling, and `languageVersion` stays 1.
+Design: `project/plans/proposals/2026-12-29_attribute-reads.md`, whose owner's decisions and survey findings set the
+allow-list.
+
+### Added
+- Two read kinds, `DOMRead.Kind.attribute` (the first match's attribute, one string or `null`) and
+  `DOMRead.Kind.attributeList` (the attribute of **every** match, in document order, at most 256, an element without it
+  skipped; a **native JSON array of strings** in the snapshot's `dom`, `[]` when nothing matches, never `null`).
+- `DOMAttribute`, the **closed** list of names those kinds may take: `src`, `href`, `content`, `value`, `content-href`,
+  `srcset`, `width`, `height`. Never admitted: names beginning `on`, `style`, `srcdoc`, `formaction`, `action`, `nonce`,
+  `integrity`, `autocomplete`, `class`, `id`, `xmlns*`, `data-*`. The list is enforced three times: by decoding, by
+  `RecipeValidator` and, independently, by the collector script, which returns `null` for any other name even when the
+  validator was skipped; a test pins the Swift and JavaScript lists as identical.
+- `DOMRead.attribute` (`DOMAttribute?`), a second `DOMRead.init(name:selector:read:attribute:excluding:)`, and
+  `RecipeValidator.maximumListItems` (256, the collector's cap per selector).
+- `ExtractionRejection.disallowedAttribute(_:)`: an attribute read without a name, with a name off the list or of the wrong
+  type, or a name given to any other kind. The associated value is the location from the validator
+  (`reads[2].attribute`) and the read's name from decoding.
+- The recipe JSON read gains one **optional** member, `attribute`, written only when present, so every recipe that does not
+  use the new kinds encodes byte for byte as in 1.0.0. A 1.0.0 library meets a recipe that uses it as `malformedRecipe`
+  and so keeps its current rules.
+
+### Changed
+- `DOMRead.Kind.isAttribute` is true for the two new kinds, so the existing rule that an attribute read carries no
+  `excluding` covers them (`disallowedRead`, as before). `DOMRead.Kind.allCases.count` is now 10 (the assertion in
+  `ReadyConditionTests` was 8): an enum gaining cases is the documented minor-release change, not a break.
+- The README and this file's link references now spell the tag `v1.0.0`, which is what the tag is called.
+
 ## [1.0.0] - 2026-12-15
 
 The first release. What 1.0.0 is: a bounded, closed extraction language (39 operators, a fuel limit, a strict bounded JSON
@@ -164,5 +194,6 @@ promised. The defaults were checked on a real device against real pages before r
   more, a string comparison, prefix test or trim `n / 1024` more, a substring search or URL check `n / 256` more. Operands
   under the thresholds cost exactly what the per-item table says.
 
-[Unreleased]: https://github.com/jpurnell/SwiftExtractionRules/compare/1.0.0...HEAD
-[1.0.0]: https://github.com/jpurnell/SwiftExtractionRules/releases/tag/1.0.0
+[Unreleased]: https://github.com/jpurnell/SwiftExtractionRules/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/jpurnell/SwiftExtractionRules/compare/v1.0.0...v1.1.0
+[1.0.0]: https://github.com/jpurnell/SwiftExtractionRules/releases/tag/v1.0.0

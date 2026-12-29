@@ -84,11 +84,20 @@ enum RecipeCodec {
     }
 
     static func read(from value: JSONValue) throws(ExtractionRejection) -> DOMRead {
-        let fields = try members(of: value, named: ["name", "selector", "read", "excluding"])
+        let fields = try members(of: value, named: ["name", "selector", "read", "excluding"], optional: ["attribute"])
         let name = try string(fields["name"])
         let kindText = try string(fields["read"])
         guard let kind = DOMRead.Kind(rawValue: kindText) else { throw .disallowedRead(echo(name)) }
-        return DOMRead(name: name, selector: try string(fields["selector"]), read: kind, excluding: try strings(fields["excluding"]))
+        var attribute: DOMAttribute?
+        if let item = fields["attribute"] {
+            guard kind.isNamedAttribute, let named = DOMAttribute(rawValue: try string(item)) else { throw .disallowedAttribute(echo(name)) }
+            attribute = named
+        } else if kind.isNamedAttribute {
+            throw .disallowedAttribute(echo(name))
+        }
+        var result = DOMRead(name: name, selector: try string(fields["selector"]), read: kind, excluding: try strings(fields["excluding"]))
+        result.attribute = attribute
+        return result
     }
 
     static func fetch(from value: JSONValue) throws(ExtractionRejection) -> FetchRecipe {
@@ -162,12 +171,17 @@ enum RecipeCodec {
     }
 
     static func json(_ read: DOMRead) -> JSONValue {
-        .object([
+        var members: [JSONValue.Member] = []
+        // "attribute" sorts before "excluding" in UTF-8 byte order, and is written only when there is one, so a recipe that
+        // does not use the named-attribute kinds encodes exactly as it did in 1.0.0.
+        if let attribute = read.attribute { members.append(.init(name: "attribute", value: .string(attribute.rawValue))) }
+        members.append(contentsOf: [
             .init(name: "excluding", value: .array(read.excluding.map { .string($0) })),
             .init(name: "name", value: .string(read.name)),
             .init(name: "read", value: .string(read.read.rawValue)),
             .init(name: "selector", value: .string(read.selector)),
         ])
+        return .object(members)
     }
 
     static func json(_ recipe: FetchRecipe) -> JSONValue {

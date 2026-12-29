@@ -36,6 +36,8 @@ import Foundation
 public enum RecipeValidator {
     /// The most entries in each of the lists `jsonBlocks`, `scriptTexts` and `reads`.
     public static let maximumListEntries = 16
+    /// The most items an ``DOMRead/Kind/attributeList`` read returns: the collector's own cap of 256 matches per selector.
+    public static let maximumListItems = 256
     /// The most selectors in one read's `excluding`.
     public static let maximumExclusions = 4
     /// The longest selector, in characters.
@@ -64,13 +66,15 @@ public enum RecipeValidator {
     /// Checks a page recipe, throwing the first reason it must not be used.
     ///
     /// The order is: the three list lengths, then `jsonBlocks`, `scriptTexts` and each read in order (its name, its
-    /// selector, its exclusions, and that only text reads have exclusions), then that names are unique, then the readiness
+    /// selector, that exactly the two named-attribute kinds have an attribute, its exclusions, and that only text reads
+    /// have exclusions), then that names are unique, then the readiness
     /// list (not empty, at most ``maximumReadyConditions``, then each condition in order: exactly one of selector and
     /// path prefix, then the path prefix or the selector and its `contains` template).
     ///
     /// - Throws: ``ExtractionRejection/tooManyEntries(_:)``, ``ExtractionRejection/disallowedSelector(_:)``,
     ///   ``ExtractionRejection/disallowedName(_:)``, ``ExtractionRejection/duplicateName(_:)`` or
-    ///   ``ExtractionRejection/disallowedRead(_:)`` or ``ExtractionRejection/disallowedReady(_:)``.
+    ///   ``ExtractionRejection/disallowedRead(_:)``, ``ExtractionRejection/disallowedAttribute(_:)`` or
+    ///   ``ExtractionRejection/disallowedReady(_:)``.
     public static func validate(_ recipe: PageRecipe) throws(ExtractionRejection) {
         guard recipe.jsonBlocks.count <= maximumListEntries else { throw .tooManyEntries("jsonBlocks") }
         guard recipe.scriptTexts.count <= maximumListEntries else { throw .tooManyEntries("scriptTexts") }
@@ -86,6 +90,7 @@ public enum RecipeValidator {
             guard isIdentifier(read.name, maximumLength: 32) else { throw .disallowedName("reads[\(index)].name") }
             guard seen.insert(read.name).inserted else { throw .duplicateName(RecipeCodec.echo(read.name)) }
             guard SelectorCheck.isAcceptable(read.selector) else { throw .disallowedSelector("reads[\(index)].selector") }
+            guard (read.attribute != nil) == read.read.isNamedAttribute else { throw .disallowedAttribute("reads[\(index)].attribute") }
             guard read.excluding.count <= maximumExclusions else { throw .tooManyEntries("reads[\(index)].excluding") }
             guard read.excluding.isEmpty || !(read.read.isAttribute || read.read.isProperty) else { throw .disallowedRead(read.name) }
             for (position, selector) in read.excluding.enumerated() {

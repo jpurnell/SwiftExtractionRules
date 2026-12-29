@@ -1,16 +1,52 @@
 import Foundation
 
+/// The attribute names a named-attribute read (``DOMRead/Kind/attribute``, ``DOMRead/Kind/attributeList``) may take.
+///
+/// The set is **closed**: a rule cannot read a name that is not a case here, the validator and the recipe decoder refuse
+/// one with ``ExtractionRejection/disallowedAttribute(_:)``, and the collector script holds the same list and returns
+/// nothing for any other name even if the validator was skipped. The list is short on purpose and every name has a
+/// recorded need: the four attributes the older read kinds already read, so that a list read can return them, and the
+/// four that a survey of a real page showed a rule needs (the address a post points at, the widths of a picture, and
+/// its size attributes).
+///
+/// Never admitted, however useful: any name beginning `on` (an event handler), `style`, `srcdoc`, `formaction`,
+/// `action`, `nonce`, `integrity`, `autocomplete`, `class`, `id`, `xmlns*`, any `data-*` wildcard, and any name that
+/// holds a credential by convention. The value is read with `getAttribute` only (never the DOM property of the same
+/// name, so no URL is resolved and nothing is coerced), returned as text and never inserted into the page.
+///
+/// This enum may gain cases in a minor release, as ``DOMRead/Kind`` and ``ExtractionRejection`` may.
+public enum DOMAttribute: String, Sendable, Equatable, CaseIterable {
+    /// The `src` attribute.
+    case src
+    /// The `href` attribute.
+    case href
+    /// The `content` attribute.
+    case content
+    /// The `value` attribute.
+    case value
+    /// The `content-href` attribute: the address a post element points at.
+    case contentHref = "content-href"
+    /// The `srcset` attribute: a picture's candidate addresses with their widths, as the page wrote them.
+    case srcset
+    /// The `width` **attribute** of an element (text such as `"640"` or `"100%"`), never the DOM property.
+    case width
+    /// The `height` **attribute** of an element, with the same rules as ``width``.
+    case height
+}
+
 /// One thing a page recipe asks the collector to read from the loaded page.
 ///
 /// A read has a short ``name`` (the member of the snapshot's `dom` object it fills), a CSS ``selector`` that finds
-/// the element (the first match is used), a ``Kind`` that says what to read from it, and, for text reads, a list of
-/// selectors to ``excluding`` before the text is taken. The validator, ``RecipeValidator``, holds every part of it to a
+/// the element (the first match is used, except for ``Kind/attributeList``), a ``Kind`` that says what to read from it,
+/// for the two named-attribute kinds the ``attribute`` to read, and, for text reads, a list of selectors to
+/// ``excluding`` before the text is taken. The validator, ``RecipeValidator``, holds every part of it to a
 /// closed grammar; the collector never interprets any of it as code.
 public struct DOMRead: Sendable, Equatable {
     /// What a read takes from the element.
     ///
     /// The set is closed: ``text`` and ``textWithLineBreaks`` read the element's text, the four attributes on the
-    /// allow-list read only that attribute, and ``videoWidth`` and ``videoHeight`` read one DOM **property** of a video
+    /// original allow-list read only that attribute, ``attribute`` and ``attributeList`` read one attribute named from
+    /// the closed list ``DOMAttribute``, and ``videoWidth`` and ``videoHeight`` read one DOM **property** of a video
     /// element. There is no way to ask for markup (`innerHTML`), for an event handler or for any other attribute or
     /// property, so a rule cannot read what the consumer's collector was not built to return.
     public enum Kind: String, Sendable, Equatable, CaseIterable {
@@ -34,12 +70,21 @@ public struct DOMRead: Sendable, Equatable {
         case videoWidth
         /// The element's `videoHeight` **property**, with the same rules as ``videoWidth``.
         case videoHeight
+        /// The attribute named by ``DOMRead/attribute``, from the first matching element: a string, or `null` when no
+        /// element matches or it lacks the attribute. Requires ``DOMRead/attribute``. Has no exclusions.
+        case attribute
+        /// The attribute named by ``DOMRead/attribute``, from **every** matching element, in document order: an array of
+        /// strings in the snapshot's `dom` (a native JSON array, not text), at most ``RecipeValidator/maximumListItems``
+        /// of them. An element without the attribute is skipped, so the array holds strings only; when nothing matches
+        /// it is `[]`, never `null`. Requires ``DOMRead/attribute``. Has no exclusions.
+        case attributeList
 
-        /// Whether this kind reads an attribute rather than text or a property.
+        /// Whether this kind reads an attribute rather than text or a property. True for the four fixed attributes and for
+        /// ``attribute`` and ``attributeList``, so the rule that an attribute read has no exclusions covers all of them.
         public var isAttribute: Bool {
             switch self {
             case .text, .textWithLineBreaks, .videoWidth, .videoHeight: false
-            case .src, .href, .content, .value: true
+            case .src, .href, .content, .value, .attribute, .attributeList: true
             }
         }
 
@@ -47,9 +92,15 @@ public struct DOMRead: Sendable, Equatable {
         public var isProperty: Bool {
             switch self {
             case .videoWidth, .videoHeight: true
-            case .text, .textWithLineBreaks, .src, .href, .content, .value: false
+            case .text, .textWithLineBreaks, .src, .href, .content, .value, .attribute, .attributeList: false
             }
         }
+
+        /// Whether this kind takes its attribute from ``DOMRead/attribute`` (``attribute`` and ``attributeList``).
+        var isNamedAttribute: Bool { self == .attribute || self == .attributeList }
+
+        /// Whether this kind returns every match, as an array, rather than the first match.
+        var isList: Bool { self == .attributeList }
     }
 
     /// The identifier under which the value appears in the snapshot's `dom` object.
@@ -61,13 +112,27 @@ public struct DOMRead: Sendable, Equatable {
     /// Selectors of descendants to remove, from a clone, before the text is read. Only text reads may have any: an
     /// attribute read or a property read must have none.
     public var excluding: [String]
+    /// Which attribute ``Kind/attribute`` and ``Kind/attributeList`` read. Required for those two kinds and `nil` for
+    /// every other kind: the validator refuses anything else with ``ExtractionRejection/disallowedAttribute(_:)``.
+    public var attribute: DOMAttribute?
 
-    /// Creates a read. Nothing is checked here: see ``RecipeValidator``.
+    /// Creates a read of any kind but the two named-attribute kinds. Nothing is checked here: see ``RecipeValidator``.
     public init(name: String, selector: String, read: Kind, excluding: [String] = []) {
         self.name = name
         self.selector = selector
         self.read = read
         self.excluding = excluding
+        self.attribute = nil
+    }
+
+    /// Creates a read that names its attribute: normally ``Kind/attribute`` or ``Kind/attributeList``. Nothing is
+    /// checked here: see ``RecipeValidator``, which refuses an ``attribute`` given to any other kind.
+    public init(name: String, selector: String, read: Kind, attribute: DOMAttribute, excluding: [String] = []) {
+        self.name = name
+        self.selector = selector
+        self.read = read
+        self.excluding = excluding
+        self.attribute = attribute
     }
 }
 

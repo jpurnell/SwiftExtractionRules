@@ -211,7 +211,7 @@ struct ReadyConditionDecodingTests {
             let text = "{\"jsonBlocks\":[],\"scriptTexts\":[],\"reads\":[{\"name\":\"a\",\"selector\":\"video\",\"read\":\"\(kind)\",\"excluding\":[]}]}"
             #expect(parsePage(text) == .failure(.disallowedRead("a")), "\(kind)")
         }
-        #expect(DOMRead.Kind.allCases.count == 8)
+        #expect(DOMRead.Kind.allCases.count == 10)
     }
 }
 

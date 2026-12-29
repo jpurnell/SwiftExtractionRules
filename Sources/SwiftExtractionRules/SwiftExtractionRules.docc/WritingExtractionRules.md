@@ -1069,7 +1069,7 @@ The fixed collector (``PageCollector``) reads a loaded page and returns this JSO
 | `path` | string | the page's `location.pathname`. |
 | `blocks` | array of strings | the text content of every element matched by the recipe's `jsonBlocks` selectors, grouped by selector in the recipe's order, in document order within a selector. Each string is JSON text, for `parseJSON`. |
 | `scripts` | array of strings | the raw text content of every element matched by the `scriptTexts` selectors, in the same order, for `stringAfterKey`. |
-| `dom` | object | one member per read, named as the read is: a string, or `null` when there is no element, no such attribute or the value was dropped by a cap. The first match of the read's selector is the one read. For the property kinds `videoWidth` and `videoHeight` the string is the element's DOM **property** as decimal text, for example `"720"`: `"0"` for a `video` element whose media has not loaded, `null` for no element or an element that is not a video. A program reads the number with `parseJSON` and then `asInteger`. |
+| `dom` | object | one member per read, named as the read is: a string, or `null` when there is no element, no such attribute or the value was dropped by a cap. The first match of the read's selector is the one read. **The exception is an `attributeList` read, whose member is a native JSON array of strings** (never `null`; `[]` when nothing matches).  For the property kinds `videoWidth` and `videoHeight` the string is the element's DOM **property** as decimal text, for example `"720"`: `"0"` for a `video` element whose media has not loaded, `null` for no element or an element that is not a video. A program reads the number with `parseJSON` and then `asInteger`. |
 | `truncated` | `true` | present **only when a cap was hit**, and then always `true`; otherwise the member is absent. |
 
 A program reads it with the ordinary operators: `member(input, "path")` and `startsWith` to branch on the page,
@@ -1102,12 +1102,37 @@ A ``PageRecipe`` says what the collector should read; it is the only part of rea
 }
 ```
 
-A read is `text`, `textWithLineBreaks` (each `<br>` becomes a line feed), one of four attributes, `src`, `href`,
-`content`, `value`, or one of two properties, `videoWidth` and `videoHeight`. Nothing else can be read: there is no markup,
+A read is one of ten kinds:
+
+| `read` | What it returns | `attribute` member | In `dom` |
+|---|---|---|---|
+| `text` | the element's text | forbidden | string or `null` |
+| `textWithLineBreaks` | the text, each `<br>` read as a line feed | forbidden | string or `null` |
+| `src`, `href`, `content`, `value` | that attribute of the first match | forbidden | string or `null` |
+| `videoWidth`, `videoHeight` | the element's DOM **property**, as decimal text | forbidden | string or `null` |
+| `attribute` | the named attribute of the **first** match | required | string or `null` |
+| `attributeList` | the named attribute of **every** match, in document order, at most 256, skipping elements without it | required | **array of strings**, `[]` for no match, never `null` |
+
+The `attribute` member of the two new kinds names one of a **closed list**: `src`, `href`, `content`, `value`,
+`content-href`, `srcset`, `width`, `height`. Anything else (an event handler such as `onclick`, `style`, `srcdoc`, an
+unknown name, a different case or spelling) is refused by decoding and by the validator with
+``ExtractionRejection/disallowedAttribute(_:)``, and the collector script holds the same list and returns nothing for any
+other name even if the validator was skipped. The value is the attribute as the page wrote it, read with `getAttribute`
+(so `width` is the attribute text, such as `"100%"`, never the DOM property). A gallery's picture addresses are one list
+read, and a post's full-size picture is one attribute read:
+
+```json
+{"name": "pictures", "selector": "gallery-carousel img", "read": "attributeList", "attribute": "src",          "excluding": []}
+{"name": "full",     "selector": "shreddit-post",        "read": "attribute",     "attribute": "content-href", "excluding": []}
+```
+
+A program reads the first with `elements` over `member(member(input, "dom"), "pictures")`, as for any array. A recipe that
+uses these kinds needs SwiftExtractionRules 1.1.0 or later: a 1.0.0 library refuses it as `malformedRecipe`, which is how
+a rule store's validation hook keeps its current rules. Nothing else can be read: there is no markup,
 no other attribute or property and no computed style. For the text reads, `excluding` lists descendants to remove first,
 and **they are removed from a clone of the element, never from the live page**. The trim is the program's job
-(`trimmed`), not the collector's. Attribute reads and property reads cannot carry exclusions (the validator refuses them
-with ``ExtractionRejection/disallowedRead(_:)``).
+(`trimmed`), not the collector's. Attribute reads (all six kinds, including `attribute` and `attributeList`) and property reads cannot carry exclusions (the
+validator refuses them with ``ExtractionRejection/disallowedRead(_:)``): the exclusions act on a clone's text, and an attribute is not text.
 
 **The property reads** take the element's DOM property, not an attribute of the same name: a `video` that has an attribute
 `videoWidth="999"` and no loaded media reads `"0"`. The value is decimal text (`"720"`), because every `dom` value is a
@@ -1201,7 +1226,7 @@ program's declared parameters, and a value reaches the URL only after percent-en
 | A rule can | A rule cannot |
 |---|---|
 | choose which elements of the page are read, by a selector in a small documented language | run a selector the validator has not accepted (no `:has(`, `:is(`, `:where(`, no comma lists, at most 8 combinators, 128 characters) |
-| choose the text, one of four attributes or one of two properties (`videoWidth`, `videoHeight`) to read, and what to exclude from a clone | read markup or any other attribute, change the page, navigate, or make the page run anything |
+| choose the text, one of four attributes, one of eight allow-listed attribute names (first match or every match) or one of two properties (`videoWidth`, `videoHeight`) to read, and what to exclude from a clone | read markup or any attribute not on the closed list (never an event handler, `style` or `srcdoc`), change the page, navigate, or make the page run anything |
 | choose a path template and query on the host the consumer pinned | name a host, a scheme, userinfo or a port; add a path segment, a query or a fragment through a value; use `..` or `.` segments |
 | send headers the consumer allow-listed | send `Cookie`, `Authorization`, `Host`, `Proxy-Authorization`, `Set-Cookie`, `Content-Length`, `Transfer-Encoding`, `Connection`, `Keep-Alive`, `TE`, `Trailer`, `Upgrade`, `Expect`, or any `Proxy-` or `Sec-` header, **even if the consumer lists it**; send a value with a control character or non-ASCII text |
 | pass any value a program computes, as a placeholder | alter the bounds: every cap, count and length is in the consumer's code and the collector's script |

@@ -31,8 +31,11 @@ import Foundation
 ///   invalid is an empty result and never an exception that escapes.
 /// - Removes a read's exclusions from a **clone** of the element, never from the live page, and turns each `<br>` in
 ///   the clone into a line feed for `textWithLineBreaks`.
-/// - Reads only the allow-listed attributes (`src`, `href`, `content`, `value`), the two text reads and the two
-///   video size properties (`videoWidth`, `videoHeight`), whichever the argument asks for.
+/// - Reads only the allow-listed attributes (`src`, `href`, `content`, `value`; and, for the `attribute` and
+///   `attributeList` reads, the closed list ``DOMAttribute``), the two text reads and the two video size properties
+///   (`videoWidth`, `videoHeight`), whichever the argument asks for. The script holds its own copy of the attribute list
+///   and checks every name against it, so an argument that skipped the validator and names `onclick`, `style` or any
+///   other name reads `null`, never the attribute; a test keeps the two lists identical.
 /// - Caps what it returns (see below) and says so.
 ///
 /// ## Readiness: `null` means not ready
@@ -79,7 +82,11 @@ import Foundation
 ///   content), grouped by selector in the order the recipe lists them, in document order within a selector.
 /// - `scripts` holds one string per element matched by the `scriptTexts` selectors, the raw text, in the same order.
 /// - `dom` has one member per read, named as the read is, whose value is a string or `null` (no element, no such
-///   attribute, or the value was dropped by a cap). The first match of the selector is the one read. For
+///   attribute, or the value was dropped by a cap). The first match of the selector is the one read. **An
+///   ``DOMRead/Kind/attributeList`` read is the exception: its value is a native JSON array of strings**, one per matching
+///   element in document order (the first 256 matches are examined; an element without the attribute, or whose value a cap
+///   dropped, is skipped), `[]` when nothing matches, and never `null` unless the read itself was refused (no allow-listed
+///   attribute name), when it is `null` like any refused read. For
 ///   ``DOMRead/Kind/videoWidth`` and ``DOMRead/Kind/videoHeight`` the value is the element's DOM **property** (never the
 ///   attribute of that name) as decimal text such as `"720"`: `"0"` for a video whose media has not loaded, `null` when no
 ///   element matches or the element is not a video (or the property is not a whole number from 0 to 2,147,483,647).
@@ -92,7 +99,7 @@ import Foundation
 ///
 /// | Cap | Value | What happens |
 /// |---|---|---|
-/// | Matches per selector | 256 | the first 256 are returned and `truncated` is set |
+/// | Matches per selector (for an `attributeList` read, items in the array) | 256 | the first 256 are returned and `truncated` is set |
 /// | One string, as it is written in the snapshot (JSON-escaped, with its quotes) | 4 MiB (4,194,304 bytes) | the item is dropped whole and `truncated` is set; later items are still read |
 /// | The whole snapshot | 8 MiB (8,388,608 bytes) | the item that would pass it is dropped whole, `truncated` is set, and nothing after it is read |
 ///
@@ -161,6 +168,8 @@ public enum PageCollector {
     const MAX_PATH_PREFIX = 128;
     const PATH_PREFIX = /^\/[A-Za-z0-9_.~\/-]*$/;
     const ATTRIBUTES = ["src", "href", "content", "value"];
+    const NAMED_ATTRIBUTES = ["src", "href", "content", "value", "content-href", "srcset", "width", "height"];
+    const NAMED_KINDS = ["attribute", "attributeList"];
     const PROPERTIES = ["videoWidth", "videoHeight"];
     const NAME = /^[A-Za-z][A-Za-z0-9_]{0,31}$/;
     const PLACEHOLDER = /\{([A-Za-z][A-Za-z0-9_]{0,31})\}/g;
@@ -405,9 +414,34 @@ public enum PageCollector {
       return clone.textContent;
     }
 
+    function readList(spec) {
+      const values = [];
+      if (stopped || spec.selector === null || spec.attribute === null) {
+        return values;
+      }
+      const found = query(document, spec.selector);
+      if (found.length > MAX_MATCHES) {
+        truncated = true;
+      }
+      const count = Math.min(found.length, MAX_MATCHES);
+      for (let i = 0; i < count && !stopped; i++) {
+        const value = admit(found[i].getAttribute(spec.attribute));
+        if (value !== null) {
+          values.push(value);
+        }
+      }
+      return values;
+    }
+
     function readOne(spec) {
       if (stopped || spec.selector === null || spec.read === null) {
         return null;
+      }
+      if (NAMED_KINDS.indexOf(spec.read) >= 0 && spec.attribute === null) {
+        return null;
+      }
+      if (spec.read === "attributeList") {
+        return readList(spec);
       }
       const found = query(document, spec.selector);
       if (found.length === 0) {
@@ -415,7 +449,9 @@ public enum PageCollector {
       }
       const element = found[0];
       let text = null;
-      if (ATTRIBUTES.indexOf(spec.read) >= 0) {
+      if (spec.read === "attribute") {
+        text = element.getAttribute(spec.attribute);
+      } else if (ATTRIBUTES.indexOf(spec.read) >= 0) {
         text = element.getAttribute(spec.read);
       } else if (PROPERTIES.indexOf(spec.read) >= 0) {
         text = propertyText(element, spec.read);
@@ -437,11 +473,12 @@ public enum PageCollector {
           continue;
         }
         const kind = item.read;
-        const known = kind === "text" || kind === "textWithLineBreaks" || ATTRIBUTES.indexOf(kind) >= 0 || PROPERTIES.indexOf(kind) >= 0;
+        const known = kind === "text" || kind === "textWithLineBreaks" || ATTRIBUTES.indexOf(kind) >= 0 || PROPERTIES.indexOf(kind) >= 0 || NAMED_KINDS.indexOf(kind) >= 0;
         specs.push({
           name: item.name,
           selector: typeof item.selector === "string" ? item.selector : null,
           read: known ? kind : null,
+          attribute: typeof item.attribute === "string" && NAMED_ATTRIBUTES.indexOf(item.attribute) >= 0 ? item.attribute : null,
           excluding: stringList(item.excluding, MAX_EXCLUDING)
         });
       }

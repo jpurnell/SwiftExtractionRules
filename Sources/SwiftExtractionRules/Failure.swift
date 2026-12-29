@@ -64,6 +64,11 @@ public enum ExtractionRejection: Error, Sendable, Equatable {
     /// A DOM read the fixed collector does not perform: a read kind that is not on the allow-list (the associated value
     /// is what was written, cut to 64 characters), or, as the read's name, an attribute read that carries exclusions.
     case disallowedRead(String)
+    /// A named-attribute read whose attribute is missing, is not on the closed ``DOMAttribute`` list, is of the wrong JSON
+    /// type, or is given to a read kind that does not take one. From the validator the associated value is the location
+    /// (`reads[2].attribute`); from decoding, which has no list index, it is the read's name cut to 64 characters. Never
+    /// page text. Added in 1.1.0: a 1.0.0 library meets such a recipe as ``malformedRecipe``.
+    case disallowedAttribute(String)
     /// A readiness list or condition that is not acceptable: an empty list, a condition with neither or both of `selector`
     /// and `pathPrefix`, a `contains` with a `pathPrefix`, a `pathPrefix` that is not 1 to 128 characters of letters,
     /// digits and `_ - . ~ /` starting with `/`, or a `contains` template that is empty, over 128 characters, not

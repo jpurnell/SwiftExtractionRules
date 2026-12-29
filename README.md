@@ -133,11 +133,13 @@ has to implement, and the acceptance step already gives it.
 
 The name, signature and conformances of every public declaration at the 1.0.0 tag (23 top-level types, one module, one
 library product, extending nothing in the standard library or Foundation) are fixed. Nothing on that list is removed or
-changed in 1.x. A release checks this with `swift package diagnose-api-breaking-changes 1.0.0`, which also reports a new
+changed in 1.x. 1.1.0 added one top-level type (`DOMAttribute`, 24 in all) and removed or changed nothing; 1.0.0 stays the
+one baseline, and each release is also diffed against its predecessor. A release checks this with
+`swift package diagnose-api-breaking-changes v1.0.0` (the tag is spelled `v1.0.0`), which also reports a new
 enum case as breaking; the exceptions are below, and anything else it reports is a defect.
 
 **May change in a minor release.** The enums `ExtractionRejection` and `ExtractionFailure` (and the other public enums:
-`ExtractedValue`, `Schema`, `JSONValue`, `DOMRead.Kind` and the rest) are not frozen: a minor release may add a case to
+`ExtractedValue`, `Schema`, `JSONValue`, `DOMRead.Kind`, `DOMAttribute` and the rest) are not frozen: a minor release may add a case to
 any of them, because the language can grow additively. A `switch` over one therefore **must end in `default`** or, if it
 lists every case, in `@unknown default`:
 
@@ -201,7 +203,8 @@ What this package promises about them, and nothing more:
   evaluated in order. **A single-object `ready` is refused** (`ExtractionRejection.obsoleteReadyForm`), and stays refused.
   A condition is exactly one of a `selector` (with an optional `contains` template) or a `pathPrefix`.
 - **What recipes can ask for** is fixed: the selector language, the read kinds (`text`, `textWithLineBreaks`, `src`,
-  `href`, `content`, `value`, `videoWidth`, `videoHeight`), the header allow-list rules, the list of headers that can
+  `href`, `content`, `value`, `videoWidth`, `videoHeight`, and from 1.1.0 `attribute` and `attributeList`, which name one of
+  `src`, `href`, `content`, `value`, `content-href`, `srcset`, `width`, `height`), the header allow-list rules, the list of headers that can
   never be sent, and the rule that the consumer pins the host.
 
 ### Platforms
