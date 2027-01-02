@@ -40,11 +40,18 @@ elif [ "$status" != "0" ]; then
 fi
 
 echo "pre-commit: building..."
-if [ -f Package.resolved ]; then
-  swift build --only-use-versions-from-resolved-file 2>&1 | tail -3
-else
-  swift build 2>&1 | tail -3
-fi
+(
+  unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY \
+    GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_QUARANTINE_PATH GIT_IMPLICIT_WORK_TREE GIT_GRAFT_FILE \
+    GIT_SHALLOW_FILE GIT_NO_REPLACE_OBJECTS GIT_REPLACE_REF_BASE GIT_EXEC_PATH
+  if [ -f Package.resolved ]; then
+    swift build --only-use-versions-from-resolved-file < /dev/null 2>&1 | tail -3
+  else
+    swift build < /dev/null 2>&1 | tail -3
+  fi
+)
 
+# --continue-on-failure: a passing run is unchanged; a failing one reports every checker, where the default
+# stops at the first and costs one full run per kind of finding.
 echo "pre-commit: quality gate (all)..."
-quality-gate --check all --strict
+quality-gate --check all --strict --continue-on-failure

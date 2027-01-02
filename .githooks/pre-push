@@ -30,24 +30,29 @@ if ! command -v quality-gate >/dev/null 2>&1; then
 fi
 
 echo "pre-push: building..."
-if [ -f Package.resolved ]; then
-  swift build --only-use-versions-from-resolved-file 2>&1 | tail -3
-else
-  swift build 2>&1 | tail -3
-fi
+(
+  unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY \
+    GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_QUARANTINE_PATH GIT_IMPLICIT_WORK_TREE GIT_GRAFT_FILE \
+    GIT_SHALLOW_FILE GIT_NO_REPLACE_OBJECTS GIT_REPLACE_REF_BASE GIT_EXEC_PATH
+  if [ -f Package.resolved ]; then
+    swift build --only-use-versions-from-resolved-file < /dev/null 2>&1 | tail -3
+  else
+    swift build < /dev/null 2>&1 | tail -3
+  fi
+)
 
 # --release-boundary enforces the release-tag invariant at full strength: it
-# refuses a push when CHANGELOG.md documents a version whose vX.Y.Z tag does
+# refuses a push when CHANGELOG.md documents a version whose tag does
 # not exist. The CLI also infers it from the pushed-ref list git supplies on
 # stdin; passing it explicitly keeps the behaviour identical by hand.
 echo "pre-push: quality gate (all, release boundary)..."
-if ! quality-gate --check all --strict --release-boundary; then
+if ! quality-gate --check all --strict --release-boundary --continue-on-failure; then
   echo "" >&2
   echo "pre-push: quality gate FAILED — not pushing." >&2
   echo "" >&2
-  echo "  If the failure is release-readiness, a CHANGELOG version has no matching tag:" >&2
-  echo "       git tag -a vX.Y.Z -m \"Version X.Y.Z\"" >&2
-  echo "       git push origin main --follow-tags" >&2
+  echo "  If the failure is release-readiness, a CHANGELOG version has no matching tag." >&2
+  echo "  Tag it in this repository's own style (see git tag), then push branch and tag together:" >&2
+  echo "       git push --atomic origin <branch> <tag>" >&2
   echo "" >&2
   exit 1
 fi
